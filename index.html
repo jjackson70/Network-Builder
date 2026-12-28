@@ -533,6 +533,20 @@ pick.onchange=async()=>{const files=[...pick.files],found=[],bad=[];let lost=0;
  if(bad.length)error('Not a Network Builder diagram: '+bad.join(', '))}})();
 </script>
 <script>
+// Select button: drag a box without Shift. Shift/Ctrl+click adds or removes one component.
+(()=>{let on=false;const b=document.createElement('button');b.id='pick';b.textContent='Select';b.title='Drag a box around components, then drag one of them to move all';b.setAttribute('aria-pressed','false');
+ const set=v=>{on=v;b.setAttribute('aria-pressed',v);b.style.background=v?'#27406a':'';$('svg').style.cursor=v?'crosshair':''};
+ b.onclick=()=>set(!on);$('undo').after(b);
+ addEventListener('keydown',e=>{if(e.key=='Escape'&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){set(false);multi=new Set();render()}});
+ $('sheet').addEventListener('pointerdown',e=>{if(e.button||e.target.closest('[data-p],[data-h]'))return;
+  const g=e.target.closest('[data-d]'),key=e.shiftKey||e.ctrlKey||e.metaKey;
+  if(g&&(key||on&&!multi.has(g.dataset.d))){e.preventDefault();e.stopPropagation();const id=g.dataset.d;
+   if(!multi.size&&dev(sel)&&sel!=id)multi.add(sel);
+   multi.has(id)?multi.delete(id):multi.add(id);sel=null;return render()}
+  if(!g&&on)Object.defineProperty(e,'shiftKey',{value:true})},true);
+})();
+</script>
+<script>
 // Double-click a name to edit it in place. Switching devices still operate when their symbol is double-clicked.
 (()=>{const sheet=$('sheet');let prev=['',0],box=null;
 function edit(id){const d=dev(id),el=$('svg').querySelector(`[data-d="${id}"] > g:last-child text`);if(!d||!el)return;
