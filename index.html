@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Network Builder</title>
-<meta name="claude:search" content="A one-line (single-line) diagram editor for power distribution circuits. Place switches, reclosers, jumpers and loads, operate them, and see de-energized sections outlined in red. Saves diagrams and exports PDF or JPEG.">
+<meta name="claude:search" content="A one-line (single-line) diagram editor for power distribution circuits. Double-click names to rename. Place switches, reclosers, jumpers and loads, operate them, and see de-energized sections outlined in red. Saves diagrams and exports PDF or JPEG.">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
@@ -56,7 +56,7 @@ const SW={main:'B',feeder:'B',pmr:'B',breaker:'B',da:'B',knife:'A',jumper:'A',bu
 const PRE={source:'SRC',bus:'BUS',main:'MR',feeder:'FR',pmr:'PMR',breaker:'CB',da:'DA',knife:'KS',jumper:'J',buster:'LB',fuse:'F',xfmr:'T',load:'LD',reg:'VR',cap:'CAP',arr:'LA',earth:'ES',ct:'CT',pt:'PT',tap:'TAP',lcb:'LCB',ts:'TS',text:'Text'};
 let S={d:[],w:[],rule:'A',n:1},sel=null,part='open',pend=null,hist=[],zoom=1,drag=null,last=[0,0];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
-const rc=d=>d.t=='main'||d.t=='feeder'||d.t=='lcb';
+const rc=d=>d.t=='main'||d.t=='feeder'||d.t=='lcb'||d.t=='da';
 const labelLines=d=>{const l=String(d.name).split('\n');if(d.t in SW)l[0]+=` (${d.c})`;if(d.gt)l.push('GND TRIP BYPASSED');return l};
 const labelAt=d=>d.t=='text'?[d.x,d.y-((String(d.name).split('\n').length-1)*1.15-.7)*(d.fs||13)/2]:[d.x+(d.r%2?(rc(d)?85:55):0)*(d.k||1),d.y+(d.r%2?4:(rc(d)?64:40)*(d.k||1))];
 const label=d=>{const[x,y]=labelAt(d),s=d.fs||13;return `<text x="${x}" y="${y}" text-anchor="middle" font-size="${s}" fill="#c5d3e8">${labelLines(d).map((t,i)=>`<tspan x="${x}" dy="${i?s*1.15:0}">${esc(t)||' '}</tspan>`).join('')}</text>`};
@@ -94,7 +94,7 @@ function error(m,still){if(!still){const end=Date.now()+6000;still=()=>Date.now(
 function ok(m){if(m=='Alarm acknowledged.')alarms=[];if(m)log(m);show()}
 function network(on,cm){const src=S.d.filter(d=>d.t=='source'),fr=S.d.filter(d=>d.t=='feeder'),row=(a,b,c='')=>`<div class="row"><span>${c?`<span style="color:${c}">■</span> `:''}${esc(a)}</span><span>${b}</span></div>`;
  const fed=d=>ports(d).some((_,i)=>on.has(d.id+':'+i));
- let ties='',n=0,par=0;S.d.forEach(d=>{if(!(d.t in SW)||rc(d)&&d.t!='lcb')return;const a=cm.get(d.id+':0'),b=cm.get(d.id+':1');let state='';
+ let ties='',n=0,par=0;S.d.forEach(d=>{if(!(d.t in SW)||rc(d)&&d.t!='lcb'&&d.t!='da')return;const a=cm.get(d.id+':0'),b=cm.get(d.id+':1');let state='';
   if(!through(d)){if(a&&b&&a!=b)state='<span class="o">Open, available</span>'}else if(d.tie){const w=apart(d);if(w.has(d.id+':0')&&w.has(d.id+':1')){state='<span class="c">Paralleled</span>';par++}}
   if(state){n++;ties+=row(d.name,state)}});
  $('net').innerHTML=`<h2>Feeders (${fr.length})</h2>`+(fr.map((d,i)=>row(d.name,(d.open?(d.bc?'On bypass':'Open'):'Closed')+(fed(d)?'':', dead'),d.col||PAL[(src.length+i)%PAL.length])).join('')||'No feeder reclosers yet.')+`<h2>Sources (${src.length})</h2>`+src.map((d,i)=>row(d.name,'',d.col||PAL[i%PAL.length])).join('')+`<h2>Paralleling points: ${n}</h2><div>Now paralleled: ${par}</div>`+ties}
@@ -107,13 +107,13 @@ function operate(){
  if(!d||!(d.t in SW))return error('Select a switching device first.');
  const id=d.id,k=rc(d)?part:'open',name=d.name+PART[k],cls=k=='open'?d.c:S.rule;
  if(shut(d,k)){const u=loading(d,k);
-  if(u.on&&cls==S.rule)return error(`BLOCKED: ${name} is Class ${cls} and cannot be opened under load (${u.loop?'parallel or loop path':'feeding load'}).${rc(d)?' Open the recloser first.':''}`,()=>{const x=dev(id);return !!x&&shut(x,k)&&loading(x,k).on})}
+  if(u.on&&cls==S.rule)return error(`BLOCKED: ${name} is Class ${cls} and cannot be opened under load (${u.loop?'parallel or loop path':'feeding load'}).${rc(d)?` Open the ${d.t=='da'?'switch':'recloser'} first.`:''}`,()=>{const x=dev(id);return !!x&&shut(x,k)&&loading(x,k).on})}
  const token=d.id+k;if($('sbo').checked&&armed!=token){armed=token;setTimeout(()=>armed='',5000);ok(`${name} selected. Operate again within 5 s to execute.`);return render()}
- armed='';const before=live();snap();if((!rc(d)||d.t=='lcb')&&!through(d)&&!shut(d,k)){const c=colours(),a=c.get(id+':0'),b=c.get(id+':1');d.tie=!!(a&&b&&a!=b)}if(k=='bc')d.bc=!d.bc;else d[k]=!d[k];const after=live();
+ armed='';const before=live();snap();if((!rc(d)||d.t=='lcb'||d.t=='da')&&!through(d)&&!shut(d,k)){const c=colours(),a=c.get(id+':0'),b=c.get(id+':1');d.tie=!!(a&&b&&a!=b)}if(k=='bc')d.bc=!d.bc;else d[k]=!d[k];const after=live();
  const lost=S.d.filter(l=>l.t=='load'&&before.has(l.id+':0')&&!after.has(l.id+':0')).map(l=>l.name);
  ok(`${name} ${shut(d,k)?'closed':'opened'}${lost.length?'. Supply lost to '+lost.join(', '):''}`);
  if(shut(d,k)&&S.d.filter(s=>s.t=='source'&&!s.off&&reach(graph(),[d.id+':0']).has(s.id+':0')).length>1)error(`WARNING: two sources are now in parallel through ${d.name}. Confirm phasing and voltage.`,()=>{const x=dev(id);return !!x&&S.d.filter(s=>s.t=='source'&&!s.off&&reach(graph(),[x.id+':0']).has(s.id+':0')).length>1});
- else if(rc(d)&&d.bc&&d.open)error(`WARNING: ${d.name} is on bypass with the recloser open. This path has no recloser protection.`,()=>{const x=dev(id);return !!x&&!!x.bc&&!!x.open});
+ else if(rc(d)&&d.t!='da'&&d.bc&&d.open)error(`WARNING: ${d.name} is on bypass with the recloser open. This path has no recloser protection.`,()=>{const x=dev(id);return !!x&&!!x.bc&&!!x.open});
  render()}
 const ln=(a,b,c,d,col=K,w=3)=>`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`;
 const sq=(o,z=16)=>o?box(-z,-z,2*z,2*z,BG,G)+ln(-z,z,z,-z,G):box(-z,-z,2*z,2*z,R,R);
@@ -127,7 +127,7 @@ function recloser(d,c){
  const iso=(x,k)=>gap(x,30)+(d[k]?ln(x-9,46,x+9,14,G):ln(x-11,30,x+11,30,R,6))+hit(k,x-15,13,30);
  let h=path('s1','0')+path('open','a')+path('s2','1')+path('bc','0');
  h+=iso(-55,'s1')+iso(55,'s2')+gap(0,-30)+(d.bc?ln(-13,-30,13,-30,R,6):ln(-11,-30,14,-48,G))+hit('bc',-18,-50,36);
- h+=`<g transform="translate(0 30)">${sq(d.open,d.t=='main'?16:13)}</g>`+hit('open',-19,13,38);
+ h+=`<g transform="translate(0 30)">${sq(d.open,d.t=='main'?16:13)}</g>`+(d.t=='da'?`<g transform="translate(0 30) rotate(${-d.r*90})">${txt(0,4,'DA','#fff',11)}</g>`:'')+hit('open',-19,13,38);
  return h}
 const gnd=x=>ln(x,-11,x,11)+ln(x+6,-7,x+6,7)+ln(x+12,-3,x+12,3);
 function symbol(d,cl){if(d.t=='text')return'';if(d.t=='jn')return circ(0,5,cl[0],cl[0]);const IN=n=>ln(-40,0,n,0,cl[0]),THRU=ln(-40,0,40,0,cl[0]);
@@ -184,8 +184,8 @@ function inspect(on){const d=dev(sel),el=$('info');
  const fed=ports(d).map((_,i)=>on.has(d.id+':'+i));
  let h=`<b>${esc(d.name)}</b><br>${TYPES[d.t]}<br>${!fed.length?'Note only, not part of the circuit':fed.every(x=>x)?'Energized':fed.some(x=>x)?'Energized on one side':'De-energized'}`;
  if(d.t in SW)edges(d).forEach(([,,k])=>{const c=shut(d,k),u=c?loading(d,k):null;
-  h+=`<button data-part="${k}" aria-pressed="${!rc(d)||part==k}"><span>${rc(d)?(PART[k]||' recloser').trim():'Switch'} (${k=='open'?d.c:S.rule})</span><span class="${c?'c':'o'}">${c?'Closed':'Open'}${u&&u.on?', under load':''}</span></button>`});
- if(rc(d))h+=`<button data-flag="gt"><span>Ground trip</span><span class="${d.gt?'c':'o'}">${d.gt?'Bypassed':'Active'}</span></button>`;
+  h+=`<button data-part="${k}" aria-pressed="${!rc(d)||part==k}"><span>${rc(d)?(PART[k]||(d.t=='da'?' DA switch':' recloser')).trim():'Switch'} (${k=='open'?d.c:S.rule})</span><span class="${c?'c':'o'}">${c?'Closed':'Open'}${u&&u.on?', under load':''}</span></button>`});
+ if(rc(d)&&d.t!='da')h+=`<button data-flag="gt"><span>Ground trip</span><span class="${d.gt?'c':'o'}">${d.gt?'Bypassed':'Active'}</span></button>`;
  if(d.t=='source')h+=`<button data-flag="off"><span>Source</span><span>${d.off?'Off':'On'}</span></button>`;
  el.innerHTML=h}
 $('info').onclick=e=>{const f=e.target.closest('[data-flag]'),x=dev(sel);if(f&&x){const k=f.dataset.flag;snap();x[k]=!x[k];ok(`${x.name} ${k=='gt'?'ground trip '+(x.gt?'bypassed':'active'):'turned '+(x.off?'off':'on')}`);return render()}const b=e.target.closest('[data-part]');if(b){part=b.dataset.part;render()}};
@@ -226,7 +226,7 @@ $('svg').onpointerdown=e=>{
 $('svg').onpointermove=e=>{if(stretch){const{o,k,from}=stretch,[x,y]=pos(e);o.k=Math.min(2.5,Math.max(.5,k*Math.hypot(x-o.x,y-o.y)/from));return render()}if(!drag&&!pan)hover(e);ghost(e);if(pan)return view(pan[2]-(e.clientX-pan[0])/zoom,pan[3]-(e.clientY-pan[1])/zoom);if(!drag)return;const[x,y]=pos(e),nx=Math.round((x+drag.dx)/20)*20,ny=Math.round((y+drag.dy)/20)*20;
  if(nx==drag.o.x&&ny==drag.o.y)return;if(!drag.moved){snap();drag.moved=true}drag.o.x=nx;drag.o.y=ny;render()};
 $('svg').onpointerup=$('svg').onpointercancel=()=>drag=pan=stretch=null;
-Object.entries(TYPES).forEach(([t,n])=>{const b=document.createElement('button');b.innerHTML=`<svg viewBox="-42 -24 84 48">${rc({t})?sq(false):t=='text'?txt(0,7,'Abc',K,22):symbol({t,open:false,r:0},[K,K])}</svg>${n}`;b.title='Add '+n;b.onclick=()=>{snap();const s=$('sheet');sel=add(t,Math.round((off[0]+s.scrollLeft/zoom+160+S.n%5*40)/20)*20,Math.round((off[1]+s.scrollTop/zoom+80+S.n%4*40)/20)*20);render()};$('palette').append(b)});
+Object.entries(TYPES).forEach(([t,n])=>{const b=document.createElement('button');b.innerHTML=`<svg viewBox="-42 -24 84 48">${rc({t})&&t!='da'?sq(false):t=='text'?txt(0,7,'Abc',K,22):symbol({t,open:false,r:0},[K,K])}</svg>${n}`;b.title='Add '+n;b.onclick=()=>{snap();const s=$('sheet');sel=add(t,Math.round((off[0]+s.scrollLeft/zoom+160+S.n%5*40)/20)*20,Math.round((off[1]+s.scrollTop/zoom+80+S.n%4*40)/20)*20);render()};$('palette').append(b)});
 $('op').onclick=operate;
 function resize(step){const d=dev(sel);if(!d)return ok('Select a device to resize.');snap();d.k=Math.round(Math.min(2.5,Math.max(.5,(d.k||1)+step))*100)/100;render()}
 $('small').onclick=()=>resize(-.2);$('big').onclick=()=>resize(.2);
@@ -314,7 +314,7 @@ addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||/INPUT|SELECT|TEXTARE
 $('sheet').ondragover=e=>e.preventDefault();
 $('sheet').ondrop=e=>{e.preventDefault();const t=e.dataTransfer.getData('text');if(!TYPES[t])return;const[x,y]=pos(e);snap();sel=add(t,G20(x),G20(y));connect(dev(sel));render()};
 const sw=(id,t,x)=>({id,t,x,y:0,r:0,open:false,c:SW[t]});
-const stock={'Recloser bay':{d:[sw('a','da',0),sw('b','feeder',160),sw('c','da',320)],w:[['a:1','b:0'],['b:1','c:0']]}};
+const stock={'Recloser bay':{d:[sw('a','da',0),sw('b','feeder',200),sw('c','da',400)],w:[['a:1','b:0'],['b:1','c:0']]}};
 function bayList(){$('bays').innerHTML='<option value="">Insert bay…</option>'+Object.keys({...stock,...bays}).map(n=>`<option>${esc(n)}</option>`).join('')}
 $('bays').onchange=e=>{const c=stock[e.target.value]||bays[e.target.value],s=$('sheet');paste(c,off[0]+s.clientWidth/zoom/3,off[1]+s.clientHeight/zoom/2);e.target.value=''};
 $('mkbay').onclick=()=>{const c=copy(),n=$('bayname').value.trim();if(!c||!n)return error('Shift+drag to select equipment and type a bay name first.');bays[n]=c;try{localStorage.setItem('olsbays',JSON.stringify(bays))}catch{}bayList();ok('Saved bay '+n)};
@@ -450,7 +450,7 @@ function fromV1(o){let lost=0;const d=[],by={},dir=(a,b)=>Math.abs(b.x-a.x)>=Mat
   const name=String(e.name??'').split('\n').map(s=>s.trim()).filter(Boolean).flatMap(wrap).join('\n');if(t=='text'&&!name)return;
   const off=e.labelOffset||{},x={id:'d'+(i+1),t,x:cell(t=='text'?num(e.x)+num(off.x):e.x),y:cell(t=='text'?num(e.y)+num(off.y):e.y),r:((Math.round(num(e.rotation)/90)%4)+4)%4,open:t=='earth',c:SW[t],a:0,name};
   if(t=='source'&&e.id in face)x.r=face[e.id];if(t=='load'&&e.id in face)x.r=(face[e.id]+2)%4;
-  if(rc(x)){x.open=e.breaker=='open';x.s1=e.busSwitch=='open';x.s2=e.lineSwitch=='open';x.bc=e.bypass=='closed';x.gt=!!e.groundTripBypassed}else if(t in SW)x.open=e.state=='open';
+  if(rc(x)){x.open=e.breaker=='open';x.s1=e.busSwitch=='open';x.s2=e.lineSwitch=='open';x.bc=e.bypass=='closed';x.gt=!!e.groundTripBypassed;if(t=='da'){x.open=(e.breaker||e.state)=='open';delete x.gt}}else if(t in SW)x.open=e.state=='open';
   if(t=='source'&&e.active===false)x.off=true;
   if(t=='bus'){const p=touch[e.id]||[],w=k=>p.length?Math.max(...p.map(q=>q[k]))-Math.min(...p.map(q=>q[k])):0;x.r=w('y')>w('x')?1:0;x.span=Math.max(60,w('y'),w('x'))/2}
   if(t!='jn'){if(!x.name)x.name=PRE[t]+'-'+x.id.slice(1);if(e.labelFontSize)x.fs=num(e.labelFontSize,13);if(t!='text')taken.add(x.x+','+x.y)}
@@ -531,5 +531,26 @@ pick.onchange=async()=>{const files=[...pick.files],found=[],bad=[];let lost=0;
   fit();ok('Opened '+add.map(a=>a.name).join(', '))}
  if(lost)error(`Opened, but ${lost} item${lost>1?'s':''} in the file could not be read and ${lost>1?'were':'was'} left out.`);
  if(bad.length)error('Not a Network Builder diagram: '+bad.join(', '))}})();
+</script>
+<script>
+// Double-click a name to edit it in place. Switching devices still operate when their symbol is double-clicked.
+(()=>{const sheet=$('sheet');let prev=['',0],box=null;
+function edit(id){const d=dev(id),el=$('svg').querySelector(`[data-d="${id}"] > g:last-child text`);if(!d||!el)return;
+ const r=el.getBoundingClientRect(),t=box=document.createElement('textarea'),lines=()=>t.value.split('\n');
+ t.value=d.name;t.setAttribute('aria-label','Edit name');
+ const size=()=>{t.rows=lines().length;t.cols=Math.max(8,...lines().map(l=>l.length+2))};size();t.oninput=size;
+ t.style.cssText=`position:fixed;z-index:20;left:${r.left+r.width/2}px;top:${r.top-5}px;transform:translateX(-50%);text-align:center;white-space:pre;overflow:hidden`;
+ const done=save=>{if(box!==t)return;box=null;const v=t.value.trim();t.remove();if(save&&v&&v!=d.name&&dev(id)===d){snap();d.name=v;ok('Renamed to '+v.replace(/\n/g,' '));render()}};
+ t.onblur=()=>done(true);
+ t.onkeydown=e=>{e.stopPropagation();if(e.key=='Escape')done(false);else if(e.key=='Enter'&&!e.shiftKey){e.preventDefault();done(true)}};
+ document.body.append(t);t.focus();t.select()}
+sheet.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-d]');
+ if(e.button||e.shiftKey||!g||e.target.closest('[data-p],[data-h]')){prev=['',0];return}
+ const id=g.dataset.d,d=dev(id);if(!d||d.t=='jn')return;
+ const onName=!!e.target.closest('text')&&!!e.target.closest('g[style*="grab"]');
+ if(!onName&&(d.t in SW||d.t=='earth')){prev=['',0];return}
+ const key=id+onName,now=Date.now(),twice=prev[0]==key&&now-prev[1]<400;prev=[key,now];
+ if(twice){prev=['',0];e.preventDefault();e.stopPropagation();sel=id;render();edit(id)}},true);
+})();
 </script>
 </body></html>
