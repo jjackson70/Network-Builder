@@ -10,7 +10,7 @@
 body{margin:0;background:#070d18;color:#d5e2f3;font:14px 'IBM Plex Sans Condensed',Arial Narrow,sans-serif;display:flex;flex-direction:column}
 .bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 10px;background:#111c2e;border-bottom:1px solid #26364f}
 h1{font-size:18px;margin:0 14px 0 0}#clock{margin-left:auto;font-variant-numeric:tabular-nums;color:#8fa3bf}
-button,select,input{font:inherit;color:inherit;background:#1a2942;border:1px solid #33486a;border-radius:3px;padding:4px 9px}
+textarea{resize:none;vertical-align:middle}button,select,input,textarea{font:inherit;color:inherit;background:#1a2942;border:1px solid #33486a;border-radius:3px;padding:4px 9px}
 button{cursor:pointer}button:hover{background:#27406a;border-color:#5b86c9}:focus-visible{outline:2px solid #3da9fc}
 #status{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#26364f}
 #status div{background:#0d1626;padding:5px 12px}#status b{display:block;font-size:22px;font-variant-numeric:tabular-nums}#status .hot{background:#3a1018;color:#ff8088}
@@ -31,7 +31,7 @@ g[data-d]:hover{filter:brightness(1.45)}
 <div id="status" role="status"></div>
 <div class="bar">
 <button id="op">Open / close</button><button id="rot">Rotate</button><button id="small">Size −</button><button id="big">Size +</button><button id="del">Delete</button><button id="undo">Undo</button>
-<input id="name" placeholder="Label" aria-label="Label" size="9">
+<textarea id="name" placeholder="Label" aria-label="Label" rows="2" cols="16"></textarea><label id="fsl">Text <input id="fs" type="number" min="8" max="60" aria-label="Label text size" style="width:58px"></label>
 <input id="val" type="hidden"><label>Color <input type="color" id="col" value="#3da9fc" style="width:44px;height:28px;padding:1px;vertical-align:middle"></label><button id="colx">Default color</button>
 <select id="cls" aria-label="Switch class"><option value="A">Class A</option><option value="B">Class B</option></select>
 <label>No load-break: <select id="rule"><option value="A">Class A</option><option value="B">Class B</option></select></label>
@@ -50,15 +50,20 @@ g[data-d]:hover{filter:brightness(1.45)}
 <aside><div class="tabs"><button data-tab="net" aria-pressed="true">Network</button><button data-tab="info">Device</button><button data-tab="log">Log</button></div><div id="net"></div><div id="info" hidden></div><div id="log" hidden></div></aside></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
-const $=id=>document.getElementById(id),R='#ff3b46',G='#3ddc84',K='#8fa3bf',BG='#0b1422',PAL=['#3da9fc','#ffb000','#b388ff','#ff7ac6','#22d3ee','#d6b38a'];
-const TYPES={source:'Source',bus:'Busbar',main:'Main recloser',feeder:'Feeder recloser',pmr:'PMR',breaker:'Breaker',da:'DA switch',knife:'Knife switch',jumper:'Jumper',buster:'Load buster',fuse:'Fuse cutout',xfmr:'Transformer',load:'Load',reg:'Voltage regulator',cap:'Capacitor bank',arr:'Lightning arrester',earth:'Earth switch',ct:'CT',pt:'PT',tap:'Single-phase tap'};
-const SW={main:'B',feeder:'B',pmr:'B',breaker:'B',da:'B',knife:'A',jumper:'A',buster:'B',fuse:'A'};
-const PRE={source:'SRC',bus:'BUS',main:'MR',feeder:'FR',pmr:'PMR',breaker:'CB',da:'DA',knife:'KS',jumper:'J',buster:'LB',fuse:'F',xfmr:'T',load:'LD',reg:'VR',cap:'CAP',arr:'LA',earth:'ES',ct:'CT',pt:'PT',tap:'TAP'};
+const $=id=>document.getElementById(id),R='#ff3b46',G='#3ddc84',K='#8fa3bf',BG='#0b1422',PAL=['#3da9fc','#ffb000','#b388ff','#ff7ac6','#22d3ee','#d6b38a','#f4e04d','#7c8cff','#ff9e80','#5eead4','#e879f9','#c3d94e','#9ecbff','#ff8a3d','#c9a0dc','#f7c6d9','#4f7dff','#b8860b','#66b2b2','#e0a3ff','#ffd8a8','#8ea0c9','#00bcd4','#d47fa6'];
+const TYPES={source:'Source',bus:'Busbar',main:'Main recloser',feeder:'Feeder recloser',pmr:'PMR',breaker:'Breaker',da:'DA switch',knife:'Knife switch',jumper:'Jumper',buster:'Load buster',fuse:'Fuse cutout',xfmr:'Transformer',load:'Load',reg:'Voltage regulator',cap:'Capacitor bank',arr:'Lightning arrester',earth:'Earth switch',ct:'CT',pt:'PT',tap:'Single-phase tap',lcb:'LCB',ts:'TripSaver',text:'Text box'};
+const SW={main:'B',feeder:'B',pmr:'B',breaker:'B',da:'B',knife:'A',jumper:'A',buster:'B',fuse:'A',lcb:'B',ts:'B'};
+const PRE={source:'SRC',bus:'BUS',main:'MR',feeder:'FR',pmr:'PMR',breaker:'CB',da:'DA',knife:'KS',jumper:'J',buster:'LB',fuse:'F',xfmr:'T',load:'LD',reg:'VR',cap:'CAP',arr:'LA',earth:'ES',ct:'CT',pt:'PT',tap:'TAP',lcb:'LCB',ts:'TS',text:'Text'};
 let S={d:[],w:[],rule:'A',n:1},sel=null,part='open',pend=null,hist=[],zoom=1,drag=null,last=[0,0];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
-const rc=d=>d.t=='main'||d.t=='feeder';
+const rc=d=>d.t=='main'||d.t=='feeder'||d.t=='lcb';
+const labelLines=d=>{const l=String(d.name).split('\n');if(d.t in SW)l[0]+=` (${d.c})`;if(d.gt)l.push('GND TRIP BYPASSED');return l};
+const labelAt=d=>d.t=='text'?[d.x,d.y-((String(d.name).split('\n').length-1)*1.15-.7)*(d.fs||13)/2]:[d.x+(d.r%2?(rc(d)?85:55):0)*(d.k||1),d.y+(d.r%2?4:(rc(d)?64:40)*(d.k||1))];
+const label=d=>{const[x,y]=labelAt(d),s=d.fs||13;return `<text x="${x}" y="${y}" text-anchor="middle" font-size="${s}" fill="#c5d3e8">${labelLines(d).map((t,i)=>`<tspan x="${x}" dy="${i?s*1.15:0}">${esc(t)||' '}</tspan>`).join('')}</text>`};
+const through=d=>rc(d)?!!d.bc||!(d.open||d.s1||d.s2):!d.open;
+const apart=d=>{const k=[d.open,d.bc];d.open=true;d.bc=false;const w=live();[d.open,d.bc]=k;return w};
 const turn=(d,[x,y])=>{x*=d.k||1;y*=d.k||1;for(let i=0;i<d.r;i++)[x,y]=[-y,x];return[d.x+x,d.y+y]};
-const ports=d=>(d.t=='jn'?[[0,0]]:d.t=='source'?[[40,0]]:['load','cap','arr','pt','earth'].includes(d.t)?[[-40,0]]:d.t=='bus'?[[-100,0],[0,0],[100,0]]:rc(d)?[[-80,0],[80,0]]:[[-40,0],[40,0]]).map(p=>turn(d,p));
+const ports=d=>(d.t=='text'?[]:d.t=='jn'?[[0,0]]:d.t=='source'?[[40,0]]:['load','cap','arr','pt','earth'].includes(d.t)?[[-40,0]]:d.t=='bus'?[[-100,0],[0,0],[100,0]]:rc(d)?[[-80,0],[80,0]]:[[-40,0],[40,0]]).map(p=>turn(d,p));
 const ROUTE={s1:[[-80,0],[-80,30],[-26,30]],open:[[-26,30],[26,30]],s2:[[26,30],[80,30],[80,0]],bc:[[-80,0],[-80,-30],[80,-30],[80,0]]};
 const edges=d=>rc(d)?[['0','a','s1'],['a','b','open'],['b','1','s2'],['0','1','bc']]:ports(d).slice(1).map((_,i)=>['0',''+(i+1),'open']);
 const shut=(d,k)=>k=='bc'?!!d.bc:!d[k];
@@ -70,11 +75,11 @@ function graph(skip,key){
   edges(d).forEach(([u,v,k])=>{g[d.id+':'+u]||=[];g[d.id+':'+v]||=[];if(!(d.id==skip&&k==key)&&shut(d,k))link(d.id+':'+u,d.id+':'+v)})});
  S.w.forEach(w=>link(w[0],w[1]));return g}
 function reach(g,start){const s=new Set(start),q=[...s];while(q.length)for(const n of g[q.pop()]||[])if(!s.has(n)){s.add(n);q.push(n)}return s}
-const live=(skip,key)=>reach(graph(skip,key),S.d.filter(d=>d.t=='source').map(d=>d.id+':0'));
+const live=(skip,key)=>reach(graph(skip,key),S.d.filter(d=>d.t=='source'&&!d.off).map(d=>d.id+':0'));
 function colours(){const g=graph(),src=S.d.filter(d=>d.t=='source'),fr=S.d.filter(d=>d.t=='feeder'),c=new Map(),q=[];
- src.forEach((d,i)=>{c.set(d.id+':0',d.col||PAL[i%6]);q.push(d.id+':0')});
+ src.forEach((d,i)=>{if(d.off)return;c.set(d.id+':0',d.col||PAL[i%PAL.length]);q.push(d.id+':0')});
  while(q.length){const u=q.shift();for(const v of g[u]||[])if(!c.has(v)){const[id,n]=v.split(':'),i=fr.findIndex(f=>f.id==id);
-  c.set(v,i>=0&&u.split(':')[0]==id&&(n=='0'||n=='1')?fr[i].col||PAL[(src.length+i)%6]:c.get(u));q.push(v)}}
+  c.set(v,i>=0&&u.split(':')[0]==id&&(n=='0'||n=='1')?fr[i].col||PAL[(src.length+i)%PAL.length]:c.get(u));q.push(v)}}
  S.d.filter(b=>b.t=='bus'&&b.col).forEach(b=>{const own=k=>k.split(':')[0]==b.id,paint=k=>{if(c.has(k))c.set(k,b.col)};[0,1,2].forEach(i=>paint(b.id+':'+i));S.w.forEach(w=>{if(own(w[0])||own(w[1])){paint(w[0]);paint(w[1])}})});
  return c}
 function loading(d,key){
@@ -89,10 +94,10 @@ function error(m,still){if(!still){const end=Date.now()+6000;still=()=>Date.now(
 function ok(m){if(m=='Alarm acknowledged.')alarms=[];if(m)log(m);show()}
 function network(on,cm){const src=S.d.filter(d=>d.t=='source'),fr=S.d.filter(d=>d.t=='feeder'),row=(a,b,c='')=>`<div class="row"><span>${c?`<span style="color:${c}">■</span> `:''}${esc(a)}</span><span>${b}</span></div>`;
  const fed=d=>ports(d).some((_,i)=>on.has(d.id+':'+i));
- let ties='',n=0,par=0;S.d.forEach(d=>{if(!(d.t in SW)||rc(d))return;const a=cm.get(d.id+':0'),b=cm.get(d.id+':1');let state='';
-  if(d.open){if(a&&b&&a!=b)state='<span class="o">Open, available</span>'}else if(d.tie){const w=live(d.id,'open');if(w.has(d.id+':0')&&w.has(d.id+':1')){state='<span class="c">Paralleled</span>';par++}}
+ let ties='',n=0,par=0;S.d.forEach(d=>{if(!(d.t in SW)||rc(d)&&d.t!='lcb')return;const a=cm.get(d.id+':0'),b=cm.get(d.id+':1');let state='';
+  if(!through(d)){if(a&&b&&a!=b)state='<span class="o">Open, available</span>'}else if(d.tie){const w=apart(d);if(w.has(d.id+':0')&&w.has(d.id+':1')){state='<span class="c">Paralleled</span>';par++}}
   if(state){n++;ties+=row(d.name,state)}});
- $('net').innerHTML=`<h2>Feeders (${fr.length})</h2>`+(fr.map((d,i)=>row(d.name,(d.open?(d.bc?'On bypass':'Open'):'Closed')+(fed(d)?'':', dead'),d.col||PAL[(src.length+i)%6])).join('')||'No feeder reclosers yet.')+`<h2>Sources (${src.length})</h2>`+src.map((d,i)=>row(d.name,'',d.col||PAL[i%6])).join('')+`<h2>Paralleling points: ${n}</h2><div>Now paralleled: ${par}</div>`+ties}
+ $('net').innerHTML=`<h2>Feeders (${fr.length})</h2>`+(fr.map((d,i)=>row(d.name,(d.open?(d.bc?'On bypass':'Open'):'Closed')+(fed(d)?'':', dead'),d.col||PAL[(src.length+i)%PAL.length])).join('')||'No feeder reclosers yet.')+`<h2>Sources (${src.length})</h2>`+src.map((d,i)=>row(d.name,'',d.col||PAL[i%PAL.length])).join('')+`<h2>Paralleling points: ${n}</h2><div>Now paralleled: ${par}</div>`+ties}
 document.querySelectorAll?.('[data-tab]').forEach(b=>b.onclick=()=>document.querySelectorAll('[data-tab]').forEach(x=>{x.setAttribute('aria-pressed',x==b);$(x.dataset.tab).hidden=x!=b}));
 function log(m){const p=document.createElement('div');p.textContent=new Date().toLocaleTimeString()+'  '+m;$('log').prepend(p)}
 const snap=()=>{hist.push(JSON.stringify(S));if(hist.length>60)hist.shift()};
@@ -104,10 +109,10 @@ function operate(){
  if(shut(d,k)){const u=loading(d,k);
   if(u.on&&cls==S.rule)return error(`BLOCKED: ${name} is Class ${cls} and cannot be opened under load (${u.loop?'parallel or loop path':'feeding load'}).${rc(d)?' Open the recloser first.':''}`,()=>{const x=dev(id);return !!x&&shut(x,k)&&loading(x,k).on})}
  const token=d.id+k;if($('sbo').checked&&armed!=token){armed=token;setTimeout(()=>armed='',5000);ok(`${name} selected. Operate again within 5 s to execute.`);return render()}
- armed='';const before=live();snap();if(!rc(d)&&!shut(d,k)){const c=colours(),a=c.get(id+':0'),b=c.get(id+':1');d.tie=!!(a&&b&&a!=b)}if(k=='bc')d.bc=!d.bc;else d[k]=!d[k];const after=live();
+ armed='';const before=live();snap();if((!rc(d)||d.t=='lcb')&&!through(d)&&!shut(d,k)){const c=colours(),a=c.get(id+':0'),b=c.get(id+':1');d.tie=!!(a&&b&&a!=b)}if(k=='bc')d.bc=!d.bc;else d[k]=!d[k];const after=live();
  const lost=S.d.filter(l=>l.t=='load'&&before.has(l.id+':0')&&!after.has(l.id+':0')).map(l=>l.name);
  ok(`${name} ${shut(d,k)?'closed':'opened'}${lost.length?'. Supply lost to '+lost.join(', '):''}`);
- if(shut(d,k)&&S.d.filter(s=>s.t=='source'&&reach(graph(),[d.id+':0']).has(s.id+':0')).length>1)error(`WARNING: two sources are now in parallel through ${d.name}. Confirm phasing and voltage.`,()=>{const x=dev(id);return !!x&&S.d.filter(s=>s.t=='source'&&reach(graph(),[x.id+':0']).has(s.id+':0')).length>1});
+ if(shut(d,k)&&S.d.filter(s=>s.t=='source'&&!s.off&&reach(graph(),[d.id+':0']).has(s.id+':0')).length>1)error(`WARNING: two sources are now in parallel through ${d.name}. Confirm phasing and voltage.`,()=>{const x=dev(id);return !!x&&S.d.filter(s=>s.t=='source'&&!s.off&&reach(graph(),[x.id+':0']).has(s.id+':0')).length>1});
  else if(rc(d)&&d.bc&&d.open)error(`WARNING: ${d.name} is on bypass with the recloser open. This path has no recloser protection.`,()=>{const x=dev(id);return !!x&&!!x.bc&&!!x.open});
  render()}
 const ln=(a,b,c,d,col=K,w=3)=>`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`;
@@ -125,7 +130,7 @@ function recloser(d,c){
  h+=`<g transform="translate(0 30)">${sq(d.open,d.t=='main'?16:13)}</g>`+hit('open',-19,13,38);
  return h}
 const gnd=x=>ln(x,-11,x,11)+ln(x+6,-7,x+6,7)+ln(x+12,-3,x+12,3);
-function symbol(d,cl){if(d.t=='jn')return circ(0,5,cl[0],cl[0]);const IN=n=>ln(-40,0,n,0,cl[0]),THRU=ln(-40,0,40,0,cl[0]);
+function symbol(d,cl){if(d.t=='text')return'';if(d.t=='jn')return circ(0,5,cl[0],cl[0]);const IN=n=>ln(-40,0,n,0,cl[0]),THRU=ln(-40,0,40,0,cl[0]);
  if(d.t=='reg')return THRU+circ(0,17)+ln(-18,18,18,-18)+txt(0,4,'VR');
  if(d.t=='cap')return IN(-7)+ln(-7,-14,-7,14,cl[0],4)+ln(6,-14,6,14,K,4)+ln(6,0,18,0)+gnd(18);
  if(d.t=='arr')return IN(-16)+box(-16,-10,28,20,BG,K)+ln(-10,0,6,0)+ln(0,-5,6,0)+ln(0,5,6,0)+ln(12,0,20,0)+gnd(20);
@@ -163,25 +168,27 @@ function render(){
  S.w.forEach(w=>{if(cm.get(w[0]))h+=`<path d="${path(w)}" fill="none" stroke="${cm.get(w[0])}" stroke-width="11" opacity=".18"/>`});
  S.w.forEach((w,i)=>h+=`<path data-w="${i}" d="${path(w)}" fill="none" stroke="${sel=='w'+i?'#fff':cm.get(w[0])||'#56657c'}" stroke-width="${sel=='w'+i?6:3}"/>`);
  S.d.forEach(d=>{
-  const v=d.r%2,cl=ports(d).map((_,i)=>d.t=='bus'&&d.col&&cm.get(d.id+':'+i)?d.col:cm.get(d.id+':'+i)||'#56657c'),label=d.name+(d.t in SW?` (${d.c})`:'');
-  h+=`<g data-d="${d.id}" cursor="move"><title>${esc(d.name)}: ${TYPES[d.t]}</title><g transform="translate(${d.x},${d.y}) rotate(${d.r*90}) scale(${d.k||1})">${rc(d)?box(-86,-36,172,72,'transparent','none')+recloser(d,cm):box(-28,-22,56,44,'transparent',sel==d.id?'#fff':'none')+symbol(d,cl)}</g><g data-l="${d.id}" transform="translate(${d.lx||0},${d.ly||0})" style="cursor:grab">${txt(d.x+(v?(rc(d)?85:55):0)*(d.k||1),d.y+(v?4:(rc(d)?64:40)*(d.k||1)),label,'#c5d3e8')}</g></g>`;
+  const v=d.r%2,cl=ports(d).map((_,i)=>d.t=='bus'&&d.col&&cm.get(d.id+':'+i)?d.col:cm.get(d.id+':'+i)||'#56657c');
+  h+=`<g data-d="${d.id}" cursor="move"><title>${esc(d.name)}: ${TYPES[d.t]}</title><g transform="translate(${d.x},${d.y}) rotate(${d.r*90}) scale(${d.k||1})">${rc(d)?box(-86,-36,172,72,'transparent','none')+recloser(d,cm):box(-28,-22,56,44,'transparent',sel==d.id?'#fff':'none')+symbol(d,cl)}</g><g ${d.t=='text'?'':`data-l="${d.id}"`} transform="translate(${d.lx||0},${d.ly||0})" style="cursor:grab">${label(d)}${d.off?txt(d.x,d.y-28*(d.k||1),'OFF',R,13):''}</g></g>`;
   ports(d).forEach((p,i)=>{const k=d.id+':'+i;h+=`<circle data-p="${k}" cx="${p[0]}" cy="${p[1]}" r="7" fill="${pend==k?'#2b7de9':'transparent'}" stroke="#2b7de9" stroke-opacity=".5"/>`})});
  $('svg').innerHTML=h;
  const loads=S.d.filter(d=>d.t=='load'),up=loads.filter(l=>on.has(l.id+':0'));
  const tile=(n,v,hot)=>`<div class="${hot?'hot':''}">${n}<b>${v}</b></div>`,open=S.d.reduce((n,d)=>n+(d.t in SW?edges(d).filter(e=>!shut(d,e[2])).length:0),0);
  $('status').innerHTML=tile('Loads supplied',`${up.length} / ${loads.length}`,up.length<loads.length)+tile('De-energized sections',dead,dead)+tile('Open switches',open);
  inspect(on);network(on,cm);show();
- const d=dev(sel);$('name').value=d?d.name:'';$('val').value=d&&d.t=='load'?d.a:'';$('val').disabled=!(d&&d.t=='load');$('cls').disabled=!(d&&d.t in SW);if(d&&d.c)$('cls').value=d.c;$('rule').value=S.rule;const paint=!!d&&['source','feeder','bus'].includes(d.t);$('col').disabled=$('colx').disabled=!paint;if(paint)$('col').value=d.col||cm.get(d.id+':0')||'#3da9fc';handles()}
+ const d=dev(sel);$('name').value=d?d.name:'';$('fs').value=d?d.fs||13:'';$('fs').disabled=!d||d.t=='jn';$('val').value=d&&d.t=='load'?d.a:'';$('val').disabled=!(d&&d.t=='load');$('cls').disabled=!(d&&d.t in SW);if(d&&d.c)$('cls').value=d.c;$('rule').value=S.rule;const paint=!!d&&['source','feeder','bus'].includes(d.t);$('col').disabled=$('colx').disabled=!paint;if(paint)$('col').value=d.col||cm.get(d.id+':0')||'#3da9fc';handles()}
 $('col').onchange=e=>{const d=dev(sel);if(d){snap();d.col=e.target.value;render()}};
 $('colx').onclick=()=>{const d=dev(sel);if(d){snap();delete d.col;render()}};
 function inspect(on){const d=dev(sel),el=$('info');
  if(!d){el.textContent='Click a device to see its state and operate it.';return}
  const fed=ports(d).map((_,i)=>on.has(d.id+':'+i));
- let h=`<b>${esc(d.name)}</b><br>${TYPES[d.t]}<br>${fed.every(x=>x)?'Energized':fed.some(x=>x)?'Energized on one side':'De-energized'}`;
+ let h=`<b>${esc(d.name)}</b><br>${TYPES[d.t]}<br>${!fed.length?'Note only, not part of the circuit':fed.every(x=>x)?'Energized':fed.some(x=>x)?'Energized on one side':'De-energized'}`;
  if(d.t in SW)edges(d).forEach(([,,k])=>{const c=shut(d,k),u=c?loading(d,k):null;
   h+=`<button data-part="${k}" aria-pressed="${!rc(d)||part==k}"><span>${rc(d)?(PART[k]||' recloser').trim():'Switch'} (${k=='open'?d.c:S.rule})</span><span class="${c?'c':'o'}">${c?'Closed':'Open'}${u&&u.on?', under load':''}</span></button>`});
+ if(rc(d))h+=`<button data-flag="gt"><span>Ground trip</span><span class="${d.gt?'c':'o'}">${d.gt?'Bypassed':'Active'}</span></button>`;
+ if(d.t=='source')h+=`<button data-flag="off"><span>Source</span><span>${d.off?'Off':'On'}</span></button>`;
  el.innerHTML=h}
-$('info').onclick=e=>{const b=e.target.closest('[data-part]');if(b){part=b.dataset.part;render()}};
+$('info').onclick=e=>{const f=e.target.closest('[data-flag]'),x=dev(sel);if(f&&x){const k=f.dataset.flag;snap();x[k]=!x[k];ok(`${x.name} ${k=='gt'?'ground trip '+(x.gt?'bypassed':'active'):'turned '+(x.off?'off':'on')}`);return render()}const b=e.target.closest('[data-part]');if(b){part=b.dataset.part;render()}};
 $('ack').onclick=()=>ok('Alarm acknowledged.');
 setInterval(()=>$('clock').textContent=new Date().toLocaleString(),1000);
 let armed='';
@@ -198,7 +205,7 @@ view(0,0);addEventListener('resize',()=>view(...off));
 $('svg').addEventListener('wheel',e=>{e.preventDefault();if(e.shiftKey)return resize((e.deltaY||e.deltaX)<0?.1:-.1);const a=pos(e);size(e.deltaY<0?1.1:1/1.1);const b=pos(e);view(off[0]+a[0]-b[0],off[1]+a[1]-b[1])},{passive:false});
 addEventListener('keydown',e=>{if((e.key=='Delete'||e.key=='Backspace')&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();$('del').click()}});
 let hov=null,stretch=null;
-const half=d=>{const[w,h]=rc(d)?[88,56]:d.t=='bus'?[118,20]:[46,32],k=d.k||1;return d.r%2?[h*k,w*k]:[w*k,h*k]};
+const half=d=>{const[w,h]=d.t=='text'?[Math.max(...String(d.name).split('\n').map(t=>t.length))*(d.fs||13)*.28+6,String(d.name).split('\n').length*(d.fs||13)*.6+6]:rc(d)?[88,56]:d.t=='bus'?[118,20]:[46,32],k=d.k||1;return d.r%2?[h*k,w*k]:[w*k,h*k]};
 function handles(){const v=$('svg'),d=dev(hov||sel);v.querySelector?.('#handles')?.remove();if(!d||d.t=='jn')return;const[w,h]=half(d);
  let m=`<g id="handles"><rect x="${d.x-w}" y="${d.y-h}" width="${2*w}" height="${2*h}" fill="none" stroke="#3da9fc" stroke-dasharray="5 4" pointer-events="none"/>`;
  for(const[a,b]of[[-1,-1],[1,-1],[1,1],[-1,1]])m+=`<rect data-h="${d.id}" x="${d.x+a*w-7}" y="${d.y+b*h-7}" width="14" height="14" fill="#fff" stroke="#3da9fc" stroke-width="2" style="cursor:${a==b?'nwse':'nesw'}-resize"/>`;
@@ -219,7 +226,7 @@ $('svg').onpointerdown=e=>{
 $('svg').onpointermove=e=>{if(stretch){const{o,k,from}=stretch,[x,y]=pos(e);o.k=Math.min(2.5,Math.max(.5,k*Math.hypot(x-o.x,y-o.y)/from));return render()}if(!drag&&!pan)hover(e);ghost(e);if(pan)return view(pan[2]-(e.clientX-pan[0])/zoom,pan[3]-(e.clientY-pan[1])/zoom);if(!drag)return;const[x,y]=pos(e),nx=Math.round((x+drag.dx)/20)*20,ny=Math.round((y+drag.dy)/20)*20;
  if(nx==drag.o.x&&ny==drag.o.y)return;if(!drag.moved){snap();drag.moved=true}drag.o.x=nx;drag.o.y=ny;render()};
 $('svg').onpointerup=$('svg').onpointercancel=()=>drag=pan=stretch=null;
-Object.entries(TYPES).forEach(([t,n])=>{const b=document.createElement('button');b.innerHTML=`<svg viewBox="-42 -24 84 48">${rc({t})?sq(false):symbol({t,open:false,r:0},[K,K])}</svg>${n}`;b.title='Add '+n;b.onclick=()=>{snap();const s=$('sheet');sel=add(t,Math.round((off[0]+s.scrollLeft/zoom+160+S.n%5*40)/20)*20,Math.round((off[1]+s.scrollTop/zoom+80+S.n%4*40)/20)*20);render()};$('palette').append(b)});
+Object.entries(TYPES).forEach(([t,n])=>{const b=document.createElement('button');b.innerHTML=`<svg viewBox="-42 -24 84 48">${rc({t})?sq(false):t=='text'?txt(0,7,'Abc',K,22):symbol({t,open:false,r:0},[K,K])}</svg>${n}`;b.title='Add '+n;b.onclick=()=>{snap();const s=$('sheet');sel=add(t,Math.round((off[0]+s.scrollLeft/zoom+160+S.n%5*40)/20)*20,Math.round((off[1]+s.scrollTop/zoom+80+S.n%4*40)/20)*20);render()};$('palette').append(b)});
 $('op').onclick=operate;
 function resize(step){const d=dev(sel);if(!d)return ok('Select a device to resize.');snap();d.k=Math.round(Math.min(2.5,Math.max(.5,(d.k||1)+step))*100)/100;render()}
 $('small').onclick=()=>resize(-.2);$('big').onclick=()=>resize(.2);
@@ -228,8 +235,9 @@ $('rot').onclick=()=>{const d=dev(sel);if(d){snap();d.r=(d.r+1)%4;render()}};
 $('del').onclick=()=>{if(!sel)return;snap();if(sel[0]=='w')S.w.splice(+sel.slice(1),1);else{S.d=S.d.filter(d=>d.id!=sel);S.w=S.w.filter(w=>!w.slice(0,2).some(k=>k.split(':')[0]==sel))}sel=pend=null;render()};
 $('undo').onclick=()=>{if(hist.length){S=JSON.parse(hist.pop());sel=pend=null;ok('Undone.');render()}};
 for(const[i,k]of[['name','name'],['val','a'],['cls','c']])$(i).onchange=e=>{const d=dev(sel);if(d){snap();d[k]=k=='a'?Math.max(0,+e.target.value):e.target.value;render()}};
+$('fs').onchange=e=>{const d=dev(sel);if(d){snap();d.fs=Math.min(60,Math.max(8,+e.target.value||13));render()}};
 $('rule').onchange=e=>{snap();S.rule=e.target.value;render()};
-const size=f=>{zoom=Math.min(3,Math.max(.25,zoom*f));view(...off)};
+const size=f=>{zoom=Math.min(3,Math.max(.08,zoom*f));view(...off)};
 $('zi').onclick=()=>size(1.2);$('zo').onclick=()=>size(1/1.2);
 let store={};try{store=JSON.parse(localStorage.getItem('ols'))||{}}catch{}
 function persist(){try{localStorage.setItem('ols',JSON.stringify(store));return true}catch{error('Could not save in this browser. Use Backup file.')}}
@@ -300,7 +308,7 @@ render=function(){base();let h='';
  try{localStorage.setItem('olsauto',JSON.stringify({S,title:$('title').value}))}catch{}};
 const del=$('del').onclick;
 $('del').onclick=()=>{if(!multi.size)return del();snap();S.d=S.d.filter(d=>!multi.has(d.id));S.w=S.w.filter(w=>!w.slice(0,2).some(k=>multi.has(k.split(':')[0])));multi=new Set();sel=null;render()};
-addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||/INPUT|SELECT/.test(e.target.tagName))return;const k=e.key.toLowerCase();
+addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.toLowerCase();
  if(k=='c')clip=copy()||clip;else if(k=='v'&&clip){e.preventDefault();paste(clip,Math.min(...clip.d.map(d=>d.x))+40,Math.min(...clip.d.map(d=>d.y))+80)}});
 [...$('palette').children].forEach((b,i)=>{b.draggable=true;b.ondragstart=e=>e.dataTransfer.setData('text',Object.keys(TYPES)[i])});
 $('sheet').ondragover=e=>e.preventDefault();
@@ -310,7 +318,7 @@ const stock={'Recloser bay':{d:[sw('a','da',0),sw('b','feeder',160),sw('c','da',
 function bayList(){$('bays').innerHTML='<option value="">Insert bay…</option>'+Object.keys({...stock,...bays}).map(n=>`<option>${esc(n)}</option>`).join('')}
 $('bays').onchange=e=>{const c=stock[e.target.value]||bays[e.target.value],s=$('sheet');paste(c,off[0]+s.clientWidth/zoom/3,off[1]+s.clientHeight/zoom/2);e.target.value=''};
 $('mkbay').onclick=()=>{const c=copy(),n=$('bayname').value.trim();if(!c||!n)return error('Shift+drag to select equipment and type a bay name first.');bays[n]=c;try{localStorage.setItem('olsbays',JSON.stringify(bays))}catch{}bayList();ok('Saved bay '+n)};
-$('find').onchange=e=>{const q=e.target.value.trim().toLowerCase(),d=S.d.find(d=>d.name.toLowerCase()==q)||S.d.find(d=>q&&d.name.toLowerCase().includes(q)),s=$('sheet');if(!d)return error('No device matches that label.');sel=d.id;view(d.x-s.clientWidth/zoom/2,d.y-s.clientHeight/zoom/2);render()};
+$('find').onchange=e=>{const nm=d=>d.name.toLowerCase().replace(/\s+/g,' '),q=e.target.value.trim().toLowerCase(),d=S.d.find(d=>nm(d)==q)||S.d.find(d=>q&&nm(d).includes(q)),s=$('sheet');if(!d)return error('No device matches that label.');sel=d.id;view(d.x-s.clientWidth/zoom/2,d.y-s.clientHeight/zoom/2);render()};
 try{const a=JSON.parse(localStorage.getItem('olsauto'));if(a?.S?.d){S=a.S;$('title').value=a.title}}catch{}
 bayList();render();
 </script>
@@ -324,7 +332,7 @@ bayList();render();
 (()=>{const head=document.querySelector('header'),olds=[...document.querySelectorAll('body>div.bar')];
 head.className='title';head.querySelector('h1').textContent='⚡ Network Builder';
 head.querySelector('h1').insertAdjacentHTML('afterend','<small>Distribution one-line diagram editor</small>');
-const TABS={Home:{Edit:['op','rot','del','undo'],Device:['name','cls','rule','col','colx'],Operation:['sbo'],Search:['find']},
+const TABS={Home:{Edit:['op','rot','del','undo'],Device:['name','fs','cls','rule','col','colx'],Operation:['sbo'],Search:['find']},
 File:{Diagram:['title','new','save'],Library:['saved','drop'],Backup:['json','file']},
 Insert:{'Bays (Shift+drag to select)':['bays','bayname','mkbay']},
 View:{Zoom:['zo','zi','home'],'Component size':['small','big']},
@@ -337,12 +345,12 @@ Object.entries(TABS).forEach(([tab,groups],i)=>{const b=document.createElement('
 head.append($('val'));olds.forEach(o=>o.remove());document.title='Network Builder';view(...off)})();
 </script>
 <script>
-let over=new Set();
+let over=new Set(),cross=null;
 function segs(){const V=[],H=[],add=(a,b,dv)=>{if(a[0]==b[0]&&a[1]!=b[1])V.push([a[0],Math.min(a[1],b[1]),Math.max(a[1],b[1])]);else if(dv&&a[1]==b[1]&&a[0]!=b[0])H.push([a[1],Math.min(a[0],b[0]),Math.max(a[0],b[0])])};
  S.w.forEach(o=>{const p=pts(o);for(let i=1;i<p.length;i++)add(p[i-1],p[i])});
  V.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);for(let i=V.length-1;i>0;i--){const a=V[i-1],b=V[i];if(a[0]==b[0]&&b[1]<=a[2]){a[2]=Math.max(a[2],b[2]);V.splice(i,1)}}
  S.d.forEach(d=>{if(rc(d))Object.values(ROUTE).forEach(r=>{const p=r.map(q=>turn(d,q));for(let i=1;i<p.length;i++)add(p[i-1],p[i],1)});else if(d.t=='bus'){const p=ports(d);add(p[0],p[2],1)}else if(d.t!='jn')ports(d).forEach(p=>add([d.x,d.y],p,1))});return{V,H}}
-path=w=>{const q=pts(w),{V,H}=segs();let s='M'+q[0];for(let i=1;i<q.length;i++){const[ax,ay]=q[i-1],[bx,by]=q[i],k=ay==by?0:1,o=1-k,a=q[i-1],b=q[i],dir=b[k]>a[k]?1:-1;let last=-1e9;
+path=w=>{const q=pts(w),{V,H}=cross||segs();let s='M'+q[0];for(let i=1;i<q.length;i++){const[ax,ay]=q[i-1],[bx,by]=q[i],k=ay==by?0:1,o=1-k,a=q[i-1],b=q[i],dir=b[k]>a[k]?1:-1;let last=-1e9;
  (k?H:V).filter(([at,lo,hi])=>at>Math.min(a[k],b[k])+9&&at<Math.max(a[k],b[k])-9&&a[o]>lo+9&&a[o]<hi-9).map(v=>v[0]).sort((m,n)=>(m-n)*dir).forEach(c=>{if(Math.abs(c-last)<20)return;last=c;
   const from=k?[ax,c-10*dir]:[c-10*dir,ay],to=k?[ax,c+10*dir]:[c+10*dir,ay],arc=`A10 10 0 0 ${dir>0?1:0} ${to}`;s+=`L${from}${arc}`;if(k)over.add(`M${from}${arc}|${w[0]}`)});
  s+='L'+b}return s};
@@ -389,7 +397,7 @@ const joint=(x,y)=>{const id=add('jn',G20(x),G20(y));dev(id).name='';return id+'
 const isJ=k=>dev(k.split(':')[0]).t=='jn';
 function mode(on){draw=on;pend=null;if(!on)S.d=S.d.filter(d=>d.t!='jn'||S.w.some(w=>w[0]==d.id+':0'||w[1]==d.id+':0'));btn.style.background=on?'#27406a':'';svgEl.style.cursor=on?'crosshair':'';render();if(on)ok('Draw line: click to place corners, double-click to end the line, Esc to stop.')}
 btn.onclick=()=>mode(!draw);
-addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;const k=e.key.toLowerCase();if(k=='l'&&!e.ctrlKey&&!e.metaKey)mode(!draw);else if(k=='escape'&&draw)mode(false)});
+addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.toLowerCase();if(k=='l'&&!e.ctrlKey&&!e.metaKey)mode(!draw);else if(k=='escape'&&draw)mode(false)});
 const down=svgEl.onpointerdown,move=svgEl.onpointermove,up=svgEl.onpointerup;
 svgEl.onpointerdown=e=>{if(e.button)return down(e);const t=e.target.closest('[data-p]'),p=pos(e);
  const free=pend&&!t&&!e.shiftKey&&!e.target.closest('[data-w],[data-d],[data-h],[data-l]'),done=pend&&isJ(pend)&&Math.hypot(pt(pend)[0]-p[0],pt(pend)[1]-p[1])<16;
@@ -406,10 +414,122 @@ svgEl.onpointerup=svgEl.onpointercancel=e=>{if(!jd)return up(e);const{d,moved}=j
 render()})();
 </script>
 <script>
-(()=>{const base=render;render=function(){over=new Set();base();const cm=colours();let h='';over.forEach(v=>{const[d,k]=v.split('|');h+=`<path d="${d}" fill="none" stroke="${cm.get(k)||'#56657c'}" stroke-width="3" pointer-events="none"/>`});svgEl.insertAdjacentHTML('beforeend',h)};render()})();
+(()=>{const base=render;render=function(){over=new Set();cross=segs();base();cross=null;const cm=colours();let h='';over.forEach(v=>{const[d,k]=v.split('|');h+=`<path d="${d}" fill="none" stroke="${cm.get(k)||'#56657c'}" stroke-width="3" pointer-events="none"/>`});svgEl.insertAdjacentHTML('beforeend',h)};render()})();
 </script>
 <style>.jx{opacity:0}.jx:hover{opacity:.7}</style>
 <script>
 (()=>{const base=render;render=function(){base();S.d.forEach(d=>{if(d.t!='jn')return;const k=d.id+':0',n=S.w.reduce((n,w)=>n+(w[0]==k)+(w[1]==k),0);if(n<3)svgEl.querySelectorAll(`[data-d="${d.id}"],[data-p="${k}"]`).forEach(e=>e.classList.add('jx'))})};render()})();
+</script>
+<script>
+(()=>{const num=(v,f=0)=>Number.isFinite(+v)&&v!==null&&v!==''?+v:f;
+// Rebuild one sheet from any earlier backup: fill in missing fields, drop what cannot be drawn.
+function tidy(o){const ids={},used=new Set(),d=[],w=[];let lost=0,n=Math.max(1,num(o.n,1));
+ o.d.forEach(x=>{const m=/^d(\d+)$/.exec(x?.id);if(m)n=Math.max(n,+m[1]+1)});
+ o.d.forEach(x=>{if(!x||!Object.hasOwn(TYPES,x.t)){lost++;return}
+  const id=/^d\d+$/.test(x.id)&&!used.has(x.id)?x.id:'d'+n++;used.add(id);if(!(x.id in ids))ids[x.id]=id;
+  const y={id,t:x.t,x:num(x.x),y:num(x.y),r:((Math.round(num(x.r))%4)+4)%4,open:x.open===undefined?x.t=='earth':!!x.open,c:x.c=='A'||x.c=='B'?x.c:SW[x.t],a:num(x.a),name:x.t=='jn'?'':String(x.name??PRE[x.t]+'-'+id.slice(1))};
+  ['s1','s2','bc','tie','no','gt','off'].forEach(k=>{if(x[k])y[k]=true});
+  if(x.k)y.k=Math.min(2.5,Math.max(.5,num(x.k,1)));
+  if(x.fs)y.fs=Math.min(60,Math.max(8,num(x.fs,13)));
+  ['lx','ly'].forEach(k=>{if(x[k])y[k]=num(x[k])});
+  if(/^#[0-9a-f]{6}$/i.test(x.col))y.col=x.col;d.push(y)});
+ const count=Object.fromEntries(d.map(x=>[x.id,ports(x).length]));
+ const end=k=>{const[i,p]=String(k).split(':'),id=Object.hasOwn(ids,i)?ids[i]:null;return id&&/^\d$/.test(p)&&+p<count[id]?id+':'+p:null};
+ o.w.forEach(x=>{const a=end(x?.[0]),b=end(x?.[1]);if(!a||!b||a==b){lost++;return}
+  const m=x[2];w.push(Array.isArray(m)&&m.length==2&&m.every(Number.isFinite)?[a,b,[m[0],m[1]]]:[a,b])});
+ return{data:{d,w,rule:o.rule=='B'?'B':'A',n},lost}}
+// Convert the earlier "elements / lines" format (version 1) to this builder's format.
+const V1={source:'source',mainrecloser:'main',feederrecloser:'feeder',lcb:'lcb',tripsaver:'ts',knifeswitch:'knife',loadbuster:'buster',load:'load',junction:'jn',textbox:'text'};
+const isV1=o=>!!o&&Array.isArray(o.elements)&&Array.isArray(o.lines);
+const wrap=t=>{if(t.length<=24)return[t];const m=t.length/2,cut=[...t.matchAll(/ /g)].map(x=>x.index).sort((a,b)=>Math.abs(a-m)-Math.abs(b-m))[0];return cut?[...wrap(t.slice(0,cut)),...wrap(t.slice(cut+1))]:[t]};
+function fromV1(o){let lost=0;const d=[],by={},dir=(a,b)=>Math.abs(b.x-a.x)>=Math.abs(b.y-a.y)?(b.x>a.x?0:2):(b.y>a.y?1:3),lines=o.lines.filter(l=>l?.points?.length>1&&l.fromNodeId!=l.toNodeId);
+ // The old grid is 22 units and this one is 20: map square to square so nothing is rounded onto its neighbour.
+ const cell=v=>Math.round(num(v)/22)*20,taken=new Set(),face={},touch={},ways={};
+ lines.forEach(l=>{const p=l.points;face[l.fromNodeId]??=dir(p[0],p[1]);face[l.toNodeId]??=dir(p.at(-1),p.at(-2));(ways[l.fromNodeId]||=new Set()).add(dir(p[0],p[1]));(ways[l.toNodeId]||=new Set()).add(dir(p.at(-1),p.at(-2)));(touch[l.fromNodeId]||=[]).push(p[0]);(touch[l.toNodeId]||=[]).push(p.at(-1))});
+ o.elements.forEach((e,i)=>{const q=String(e?.type).toLowerCase(),t=Object.hasOwn(V1,q)?V1[q]:Object.keys(TYPES).find(k=>k==q);if(!t){lost++;return}
+  const name=String(e.name??'').split('\n').map(s=>s.trim()).filter(Boolean).flatMap(wrap).join('\n');if(t=='text'&&!name)return;
+  const off=e.labelOffset||{},x={id:'d'+(i+1),t,x:cell(t=='text'?num(e.x)+num(off.x):e.x),y:cell(t=='text'?num(e.y)+num(off.y):e.y),r:((Math.round(num(e.rotation)/90)%4)+4)%4,open:t=='earth',c:SW[t],a:0,name};
+  if(t=='source'&&e.id in face)x.r=face[e.id];if(t=='load'&&e.id in face)x.r=(face[e.id]+2)%4;
+  if(rc(x)){x.open=e.breaker=='open';x.s1=e.busSwitch=='open';x.s2=e.lineSwitch=='open';x.bc=e.bypass=='closed';x.gt=!!e.groundTripBypassed}else if(t in SW)x.open=e.state=='open';
+  if(t=='source'&&e.active===false)x.off=true;
+  if(t=='bus'){const p=touch[e.id]||[],w=k=>p.length?Math.max(...p.map(q=>q[k]))-Math.min(...p.map(q=>q[k])):0;x.r=w('y')>w('x')?1:0;x.span=Math.max(60,w('y'),w('x'))/2}
+  if(t!='jn'){if(!x.name)x.name=PRE[t]+'-'+x.id.slice(1);if(e.labelFontSize)x.fs=num(e.labelFontSize,13);if(t!='text')taken.add(x.x+','+x.y)}
+  x.old=e;by[e.id]=x;d.push(x)});
+ d.forEach(x=>{if(x.t!='jn'||!taken.has(x.x+','+x.y))return;const dx=num(x.old.x)/22*20-x.x,dy=num(x.old.y)/22*20-x.y;if(Math.abs(dx)>Math.abs(dy))x.x+=dx>0?20:-20;else if(dy)x.y+=dy>0?20:-20});
+ // Symbols are longer here: where neighbours would collide, open up space and move everything beyond along.
+ const bends=lines.flatMap(l=>l.points.slice(1,-1).map(p=>({t:'jn',x:cell(p.x),y:cell(p.y),r:0}))).filter((p,i,all)=>!taken.has(p.x+','+p.y)&&all.findIndex(q=>q.x==p.x&&q.y==p.y)==i),every=[...d,...bends],real=every.filter(x=>x.t!='text'),wide=x=>Math.max(...labelLines(x).map(t=>t.length))*(x.fs||13)*.54,tall=x=>labelLines(x).length*(x.fs||13)*1.15;
+ const len=(x,ax)=>x.t=='jn'?0:x.t=='bus'?(x.r%2==ax?x.span:10):x.r%2==ax?(rc(x)?80:40):(rc(x)?40:24),bend=[[],[]];
+ const flatSegs=lines.flatMap(l=>l.points.slice(1).map((p,i)=>[l.points[i],p])).map(([p,q])=>[cell(p.x),cell(p.y),cell(q.x),cell(q.y)]).filter(q=>(q[0]==q[2])!=(q[1]==q[3])),segd=flatSegs.map(q=>[...q]);
+ const push=(ax,at,gap)=>{every.forEach(x=>{const m=ax?'y':'x';if(x[m]>=at)x[m]+=gap});segd.forEach(q=>{for(const i of[ax,ax+2])if(q[i]>=at)q[i]+=gap});bend[ax].push([at,gap])};
+ for(let again=true,n=0;again&&n<900;n++){again=false;
+  scan:for(const ax of[0,1]){const m=ax?'y':'x',c=ax?'x':'y',s=[...real].sort((a,b)=>a[m]-b[m]);
+   for(let i=0;i<s.length;i++)for(let j=i+1;j<s.length;j++){const a=s[i],b=s[j],D=b[m]-a[m],C=Math.abs(a[c]-b[c]);if(D>420)break;if(!D||a.t=='jn'&&b.t=='jn'||a.t=='bus'&&b.t=='jn'||a.t=='jn'&&b.t=='bus'||C>D)continue;
+    const jn=a.t=='jn'||b.t=='jn';if(C>=(jn?30:len(a,1-ax)+len(b,1-ax)))continue;
+    const side=jn||a.t=='bus'||b.t=='bus'?0:ax?(a.r%2==0&&b.r%2==0?Math.min(tall(a),tall(b))+8:0):(a.r%2&&b.r%2?Math.min(Math.max(wide(a),wide(b)),260)+10:0);
+    const gap=Math.ceil((len(a,ax)+len(b,ax)+20+side-D)/20)*20;
+    if(gap>0){push(ax,b[m],gap);again=true;break scan}}}
+  if(!again)beside:for(const q of segd){const ax=q[1]==q[3]?1:0,c=1-ax,lo=Math.min(q[c],q[c+2]),hi=Math.max(q[c],q[c+2]);for(const x of real){if(x.t=='jn'||x.t=='bus')continue;const X=[x.x,x.y],D=Math.abs(X[ax]-q[ax]);if(!D||D>=len(x,ax)+10||hi<=X[c]-len(x,c)||lo>=X[c]+len(x,c))continue;push(ax,Math.max(X[ax],q[ax]),Math.ceil((len(x,ax)+20-D)/20)*20);again=true;break beside}}}
+ const go=(v,ax)=>bend[ax].reduce((v,[at,gap])=>v>=at?v+gap:v,v),move=p=>[go(cell(p.x),0),go(cell(p.y),1)];
+ real.forEach(x=>{if(x.t!='bus')return;const p=(touch[x.old.id]||[]).map(q=>move(q)[x.r%2]);if(p.length>1){const lo=Math.min(...p),hi=Math.max(...p);x[x.r%2?'y':'x']=(lo+hi)/2;x.k=Math.min(2.5,Math.max(.5,(hi-lo)/200))}});
+ d.forEach(x=>{const f=ways[x.old.id];if(!'load source'.includes(x.t)||!(f?.size>1))return;const free=[0,2,1,3].find(i=>!f.has(i));if(free===undefined)return;x.r=x.t=='load'?free:(free+2)%4;x.x+=[40,0,-40,0][free];x.y+=[0,40,0,-40][free]});
+ const w=[],runs=[],joint=p=>{const x={id:'d'+(o.elements.length+1+extra++),t:'jn',x:p[0],y:p[1],r:0,open:false,a:0,name:''};d.push(x);return x};let extra=0;
+ const node=(k,p)=>{if(k==null)return[joint(move(p)),0];const m=/^(.*?)(?:_([LR]))?$/.exec(k),x=by[k]||by[m[1]];if(!x||x.t=='text')return null;
+  if(x.t=='bus'){const q=move(p),P=ports(x);return[x,[0,1,2].sort((i,j)=>Math.hypot(P[i][0]-q[0],P[i][1]-q[1])-Math.hypot(P[j][0]-q[0],P[j][1]-q[1]))[0]]}return[x,x===by[k]&&ports(x).length<2?0:m[2]=='R'?1:0]};
+ const body=x=>{const[a,b]=x.t=='jn'?[4,4]:x.t=='bus'?[110*(x.k||1),8]:rc(x)?[84,42]:x.t=='load'||x.t=='source'?[40,20]:[40,24];return x.r%2?[x.x-b,x.y-a,x.x+b,x.y+a]:[x.x-a,x.y-b,x.x+a,x.y+b]};
+ const hit=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
+ lines.forEach(l=>{const raw=l.points,free=l.fromNodeId==null||l.toNodeId==null;if(free&&Math.hypot(raw[0].x-raw.at(-1).x,raw[0].y-raw.at(-1).y)<22)return;
+  const a=node(l.fromNodeId,raw[0]),b=node(l.toNodeId,raw.at(-1));if(!a||!b){lost++;return}
+  const A=ports(a[0])[a[1]],B=ports(b[0])[b[1]],H=(p,q)=>dir(p,q)%2==0;let q=raw.filter((p,i)=>!i||i==raw.length-1||Math.hypot(p.x-raw[i-1].x,p.y-raw[i-1].y)>8);
+  if(q.length>2&&Math.hypot(q.at(-1).x-q.at(-2).x,q.at(-1).y-q.at(-2).y)<=8)q.splice(-2,1);
+  q=q.filter((p,i)=>!i||i==q.length-1||H(q[i-1],p)!=H(p,q[i+1]));
+  // Corners follow the old route, squared up to the new terminals.
+  let P=[A,...q.slice(1,-1).map(move),B];const hs=q.slice(1).map((p,i)=>H(q[i],p)),z=P.length-1;
+  const near=(p,r)=>Math.min(Math.abs(p.x-r.x),Math.abs(p.y-r.y))<=16;if(z>1){if(near(q[0],q[1])){if(hs[0])P[1][1]=A[1];else P[1][0]=A[0]}if(near(q[z],q[z-1])){if(hs[z-1])P[z-1][1]=B[1];else P[z-1][0]=B[0]}}
+  const along=(x,p)=>x.t=='bus'?move(p):null,ba=along(a[0],raw[0]),bb=along(b[0],raw.at(-1));
+  if(ba){ba[a[0].r%2?0:1]=A[a[0].r%2?0:1];P.splice(1,0,ba);if(P.length>3)P[2][a[0].r%2]=ba[a[0].r%2]}
+  if(bb){bb[b[0].r%2?0:1]=B[b[0].r%2?0:1];P.splice(-1,0,bb);if(P.length>3)P.at(-3)[b[0].r%2]=bb[b[0].r%2]}
+  // Any step still slanted gets one square corner, leaving a terminal in line with its symbol.
+  const flat=x=>x.t!='jn'&&x.t!='bus'?x.r%2==0:null;
+  for(let i=1;i<P.length;i++){const s=P[i-1],e=P[i];if(s[0]==e[0]||s[1]==e[1])continue;const fa=i==1?flat(a[0]):P[i-2][0]==s[0],fb=i==P.length-1?flat(b[0]):null;let h=fa??(fb===null?i>1&&P[i-2][1]!=s[1]:!fb);
+   if(fa!==null&&fa===fb){const k=fa?0:1,oa=i==1?Math.sign(s[k]-(k?a[0].y:a[0].x)):0,ob=i==P.length-1?Math.sign(e[k]-(k?b[0].y:b[0].x)):0,z=oa&&oa==ob?(oa>0?Math.max(s[k],e[k]):Math.min(s[k],e[k]))+20*oa:Math.round((s[k]+e[k])/40)*20,g=fa?[[z,s[1]],[z,e[1]]]:[[s[0],z],[e[0],z]];P.splice(i,0,...g);i+=2}else{P.splice(i,0,h?[e[0],s[1]]:[s[0],e[1]]);i++}}
+  P=P.filter((p,i)=>!i||p[0]!=P[i-1][0]||p[1]!=P[i-1][1]);if(P.length<2)P=[A,B];
+  P=P.filter((p,i)=>!i||i==P.length-1||!(P[i-1][0]==p[0]&&p[0]==P[i+1][0]||P[i-1][1]==p[1]&&p[1]==P[i+1][1]));
+  for(let i=1;i<P.length-2;i++){const k=P[i][0]==P[i+1][0]?0:1,base=P[i][k],clash=()=>{const q=rect(P[i],P[i+1],2);return d.some(x=>x.t!='jn'&&x.t!='bus'&&x.t!='text'&&x!=a[0]&&x!=b[0]&&hit(q,body(x))>0)};
+   for(let n=0,h=clash();h&&n<12;n++){P[i][k]=P[i+1][k]=base+(n%2?-1:1)*20*(1+(n>>1));h=clash();if(h&&n==11)P[i][k]=P[i+1][k]=base}}
+  for(let i=1;i<P.length;i++)runs.push(rect(P[i-1],P[i]));
+  let from=a[0].id+':'+a[1];const end=b[0].id+':'+b[1];
+  while(P.length>1){const h=P[0][1]==P[1][1],n=P.length-2;let to=end,c=P;if(n>(h?3:2)){c=P.slice(0,4);to=joint(P[3]).id+':0'}
+   const k=c.length-2,m=!k||h&&k==1?null:h?c[2]:c[1];w.push(m?[from,to,m]:[from,to]);from=to;P=c===P?[]:P.slice(3)}});
+ function rect(a,b,z=5){return[Math.min(a[0],b[0])-z,Math.min(a[1],b[1])-z,Math.max(a[0],b[0])+z,Math.max(a[1],b[1])+z]}
+ // Labels keep the side they were on unless that would cover something.
+ const solid=[...d.filter(x=>x.t!='text').map(body),...runs],placed=[];
+ const best=(list,W,H)=>{const c=list.map(([cx,top,cost])=>{const r=[cx-W/2-2,top-1,cx+W/2+2,top+H+2];let n=0;for(const q of solid)n+=hit(r,q);for(const q of placed)n+=2*hit(r,q);return{cx,top,r,cost:cost+n*3}}).sort((a,b)=>a.cost-b.cost)[0];placed.push(c.r);return c};
+ [...d].sort((a,b)=>(a.t=='text')-(b.t=='text')||num(b.fs)-num(a.fs)).forEach(x=>{const e=x.old;delete x.old;delete x.span;if(!e||x.t=='jn')return;const s=x.fs||13,W=wide(x),h=tall(x);
+  if(x.t=='text'){const c=[];for(let i=-14;i<=14;i++)for(let j=-10;j<=10;j++)c.push([x.x+i*20,x.y-h/2+j*20,Math.hypot(i,j)*20]);const p=best(c,W,h);x.x=p.cx;x.y=p.top+h/2;return}
+  const B=body(x),off=e.labelOffset||{},ox=num(off.x),oy=num(off.y),want=x.r%2?(ox<0?'l':'r'):(oy<-30?'t':'b'),c=[];
+  for(let g=0;g<=100;g+=20)for(let i=-6;i<=6;i++){const u=i/6,k=g*1.5+Math.abs(u)*50,sx=x.x+u*(W/2+20),sy=x.y-h/2+u*(h/2+30);
+   c.push([sx,B[1]-6-h-g,k+(want=='t'?0:60)],[sx,B[3]+6+g,k+(want=='b'?0:60)],[B[0]-8-W/2-g,sy,k+(want=='l'?0:x.r%2?40:90)],[B[2]+8+W/2+g,sy,k+(want=='r'?0:x.r%2?40:90)])}
+  const p=best(c,W,h),[bx,yy]=labelAt(x);x.lx=Math.round(p.cx-bx);x.ly=Math.round(p.top+s*.9-yy)});
+ return{o:{d,w,rule:'A',n:Math.max(0,...d.map(x=>+x.id.slice(1)))+1},lost}}
+const isSheet=o=>!!o&&Array.isArray(o.d)&&Array.isArray(o.w);
+// A file may hold one sheet, or a project with several.
+function sheetsIn(o,name){if(isV1(o)){const c=fromV1(o),t=tidy(c.o);return[{name,data:t.data,lost:c.lost+t.lost}]}
+ if(isSheet(o?.S))o=o.S;if(!isSheet(o))return[];
+ if(!Array.isArray(o.pages)||!o.pages.length)return[{name,...tidy(o)}];
+ const cur=num(o.cur);return o.pages.map((p,i)=>({p,raw:i==cur?o:p?.data||{d:[],w:[]}})).filter(x=>isSheet(x.raw)).map(({p,raw})=>({name:o.pages.length>1?name+' - '+(p?.name||'Sheet'):name,...tidy(raw)}))}
+function fit(){if(!S.d.length)return;const s=$('sheet'),xs=S.d.map(d=>d.x),ys=S.d.map(d=>d.y),x0=Math.min(...xs)-140,x1=Math.max(...xs)+140,y0=Math.min(...ys)-100,y1=Math.max(...ys)+100;
+ zoom=Math.min(1,Math.max(.08,Math.min(s.clientWidth/(x1-x0),s.clientHeight/(y1-y0))));view((x0+x1-s.clientWidth/zoom)/2,(y0+y1-s.clientHeight/zoom)/2)}
+const pick=document.createElement('input');pick.type='file';pick.multiple=true;pick.accept='.json,application/json';pick.hidden=true;pick.id='openfile';
+const btn=document.createElement('button');btn.id='openjson';btn.textContent='Open .json';btn.title='Open saved .json diagrams as new sheets';btn.onclick=()=>pick.click();
+$('new').after(btn,pick);
+pick.onchange=async()=>{const files=[...pick.files],found=[],bad=[];let lost=0;
+ for(const f of files){let got=[];const name=f.name.replace(/\.json$/i,'');try{got=sheetsIn(JSON.parse(await f.text()),name)}catch{}
+  if(got.length)found.push(...got);else bad.push(f.name)}
+ pick.value='';
+ if(found.length){book();const blank=S.pages.length==1&&!S.d.length,add=found.map(({name,data,lost:l})=>{lost+=l;return{name,data}});
+  if(blank){S.pages.splice(0,1,...add);$('title').value=add[0].name;go(0,false)}else{const at=S.pages.length;S.pages.push(...add);go(at)}
+  fit();ok('Opened '+add.map(a=>a.name).join(', '))}
+ if(lost)error(`Opened, but ${lost} item${lost>1?'s':''} in the file could not be read and ${lost>1?'were':'was'} left out.`);
+ if(bad.length)error('Not a Network Builder diagram: '+bad.join(', '))}})();
 </script>
 </body></html>
