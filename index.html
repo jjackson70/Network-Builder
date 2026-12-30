@@ -34,7 +34,6 @@ g[data-d]:hover{filter:brightness(1.45)}
 <textarea id="name" placeholder="Label" aria-label="Label" rows="2" cols="16"></textarea><label id="fsl">Text <input id="fs" type="number" min="8" max="60" aria-label="Label text size" style="width:58px"></label>
 <input id="val" type="hidden"><label>Color <input type="color" id="col" value="#3da9fc" style="width:44px;height:28px;padding:1px;vertical-align:middle"></label><button id="colx">Default color</button>
 <select id="cls" aria-label="Switch class"><option value="A">Class A</option><option value="B">Class B</option></select>
-<label>No load-break: <select id="rule"><option value="A">Class A</option><option value="B">Class B</option></select></label>
 <button id="zo" aria-label="Zoom out">−</button><button id="zi" aria-label="Zoom in">+</button><button id="home">Reset view</button>
 </div>
 <div class="bar">
@@ -106,9 +105,7 @@ function operate(){
  const d=dev(sel);
  if(d&&d.t=='earth'){if(d.open&&live().has(d.id+':0'))return error(`BLOCKED: ${d.name} cannot be closed on an energized line.`,()=>{const x=dev(d.id);return !!x&&x.open&&live().has(x.id+':0')});snap();d.open=!d.open;ok(`${d.name} ${d.open?'opened':'closed'}`);return render()}
  if(!d||!(d.t in SW))return error('Select a switching device first.');
- const id=d.id,k=rc(d)?part:'open',name=d.name+PART[k],cls=k=='open'?d.c:S.rule;
- if(shut(d,k)){const u=loading(d,k);
-  if(u.on&&cls==S.rule)return error(`BLOCKED: ${name} is Class ${cls} and cannot be opened under load (${u.loop?'parallel or loop path':'feeding load'}).${rc(d)?` Open the ${d.t=='da'?'switch':'recloser'} first.`:''}`,()=>{const x=dev(id);return !!x&&shut(x,k)&&loading(x,k).on})}
+ const id=d.id,k=rc(d)?part:'open',name=d.name+PART[k];
  const token=d.id+k;if($('sbo').checked&&armed!=token){armed=token;setTimeout(()=>armed='',5000);ok(`${name} selected. Operate again within 5 s to execute.`);return render()}
  armed='';const before=live();snap();if((!rc(d)||d.t=='lcb'||d.t=='da')&&!through(d)&&!shut(d,k)){const c=colours(),a=c.get(id+':0'),b=c.get(id+':1');d.tie=!!(a&&b&&a!=b)}if(k=='bc')d.bc=!d.bc;else d[k]=!d[k];const after=live();
  const lost=S.d.filter(l=>l.t=='load'&&before.has(l.id+':0')&&!after.has(l.id+':0')).map(l=>l.name);
@@ -179,7 +176,7 @@ function render(){
  const tile=(n,v,hot)=>`<div class="${hot?'hot':''}">${n}<b>${v}</b></div>`,open=S.d.reduce((n,d)=>n+(d.t in SW?edges(d).filter(e=>!shut(d,e[2])).length:0),0);
  $('status').innerHTML=tile('Loads supplied',`${up.length} / ${loads.length}`,up.length<loads.length)+tile('De-energized sections',dead,dead)+tile('Open switches',open);
  inspect(on);network(on,cm);show();
- const d=dev(sel);$('name').value=d?d.name:'';$('fs').value=d?d.fs||13:'';$('fs').disabled=!d||d.t=='jn';$('val').value=d&&d.t=='load'?d.a:'';$('val').disabled=!(d&&d.t=='load');$('cls').disabled=!(d&&d.t in SW);if(d&&d.c)$('cls').value=d.c;$('rule').value=S.rule;const paint=!!d&&['source','feeder','bus'].includes(d.t);$('col').disabled=$('colx').disabled=!paint;if(paint)$('col').value=d.col||cm.get(d.id+':0')||'#3da9fc';handles()}
+ const d=dev(sel);$('name').value=d?d.name:'';$('fs').value=d?d.fs||13:'';$('fs').disabled=!d||d.t=='jn';$('val').value=d&&d.t=='load'?d.a:'';$('val').disabled=!(d&&d.t=='load');$('cls').disabled=!(d&&d.t in SW);if(d&&d.c)$('cls').value=d.c;const paint=!!d&&['source','feeder','bus'].includes(d.t);$('col').disabled=$('colx').disabled=!paint;if(paint)$('col').value=d.col||cm.get(d.id+':0')||'#3da9fc';handles()}
 $('col').onchange=e=>{const d=dev(sel);if(d){snap();d.col=e.target.value;render()}};
 $('colx').onclick=()=>{const d=dev(sel);if(d){snap();delete d.col;render()}};
 function inspect(on){const d=dev(sel),el=$('info');
@@ -187,7 +184,7 @@ function inspect(on){const d=dev(sel),el=$('info');
  const fed=ports(d).map((_,i)=>on.has(d.id+':'+i));
  let h=`<b>${esc(d.name)}</b><br>${TYPES[d.t]}<br>${!fed.length?'Note only, not part of the circuit':fed.every(x=>x)?'Energized':fed.some(x=>x)?'Energized on one side':'De-energized'}`;
  if(d.t in SW)edges(d).forEach(([,,k])=>{const c=shut(d,k),u=c?loading(d,k):null;
-  h+=`<button data-part="${k}" aria-pressed="${!rc(d)||part==k}"><span>${rc(d)?(PART[k]||(d.t=='da'?' DA switch':' recloser')).trim():'Switch'} (${k=='open'?d.c:S.rule})</span><span class="${c?'c':'o'}">${c?'Closed':'Open'}${u&&u.on?', under load':''}</span></button>`});
+  h+=`<button data-part="${k}" aria-pressed="${!rc(d)||part==k}"><span>${rc(d)?(PART[k]||(d.t=='da'?' DA switch':' recloser')).trim():'Switch'} ${k=='open'?` (${d.c})`:''}</span><span class="${c?'c':'o'}">${c?'Closed':'Open'}${u&&u.on?', under load':''}</span></button>`});
  if(rc(d)&&d.t!='da')h+=`<button data-flag="gt"><span>Ground trip</span><span class="${d.gt?'c':'o'}">${d.gt?'Bypassed':'Active'}</span></button>`;
  if(isSrc(d.t))h+=`<button data-flag="off"><span>Source</span><span>${d.off?'Off':'On'}</span></button>`;
  el.innerHTML=h}
@@ -239,7 +236,6 @@ $('del').onclick=()=>{if(!sel)return;snap();if(sel[0]=='w')S.w.splice(+sel.slice
 $('undo').onclick=()=>{if(hist.length){S=JSON.parse(hist.pop());sel=pend=null;ok('Undone.');render()}};
 for(const[i,k]of[['name','name'],['val','a'],['cls','c']])$(i).onchange=e=>{const d=dev(sel);if(d){snap();d[k]=k=='a'?Math.max(0,+e.target.value):e.target.value;render()}};
 $('fs').onchange=e=>{const d=dev(sel);if(d){snap();d.fs=Math.min(60,Math.max(8,+e.target.value||13));render()}};
-$('rule').onchange=e=>{snap();S.rule=e.target.value;render()};
 const size=f=>{zoom=Math.min(3,Math.max(.08,zoom*f));view(...off)};
 $('zi').onclick=()=>size(1.2);$('zo').onclick=()=>size(1/1.2);
 let store={};try{store=JSON.parse(localStorage.getItem('ols'))||{}}catch{}
@@ -335,7 +331,7 @@ bayList();render();
 (()=>{const head=document.querySelector('header'),olds=[...document.querySelectorAll('body>div.bar')];
 head.className='title';head.querySelector('h1').textContent='⚡ Network Builder';
 head.querySelector('h1').insertAdjacentHTML('afterend','<small>Distribution one-line diagram editor</small>');
-const TABS={Home:{Edit:['op','rot','del','undo'],Device:['name','fs','cls','rule','col','colx'],Operation:['sbo'],Search:['find']},
+const TABS={Home:{Edit:['op','rot','del','undo'],Device:['name','fs','cls','col','colx'],Operation:['sbo'],Search:['find']},
 File:{Diagram:['title','new','save'],Library:['saved','drop'],Backup:['json','file']},
 Insert:{'Bays (Shift+drag to select)':['bays','bayname','mkbay']},
 View:{Zoom:['zo','zi','home'],'Component size':['small','big']},
@@ -389,6 +385,19 @@ function near(n,p){const q=pts(S.w[n]);let best={d:1e9};for(let i=1;i<q.length;i
 function split(n,{c,i}){const w=S.w[n],m=w[2],id=add('jn',Math.round(c[0]),Math.round(c[1]));dev(id).name='';const k=id+':0';S.w.splice(n,1,m&&i>2?[w[0],k,m]:[w[0],k],m&&i<=2?[k,w[1],m]:[k,w[1]]);return k}
 const inline=connect;connect=function(d){inline(d);ports(d).forEach((_,i)=>{const k=d.id+':'+i;if(S.w.some(w=>w[0]==k||w[1]==k))return;const p=ports(d)[i];
  for(let n=0;n<S.w.length;n++){if(S.w[n].slice(0,2).some(e=>e.split(':')[0]==d.id))continue;const h=near(n,p);if(h.d<=16){d.x+=Math.round(h.c[0])-p[0];d.y+=Math.round(h.c[1])-p[1];S.w.push([split(n,h),k]);return}}})};
+// A dead end attaches if any part of it touches a connection point or line, and turns to face it.
+const seg=(a,b,p)=>{const x=b[0]-a[0],y=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/(x*x+y*y||1)));return[a[0]+t*x,a[1]+t*y]};
+const gap=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const side=(x,y)=>Math.abs(x)>=Math.abs(y)?[Math.sign(x)||1,0]:[0,Math.sign(y)];
+const joined=connect;connect=function(d){if(d.t!='dead')return joined(d);const k=d.id+':0';if(S.w.some(w=>w[0]==k||w[1]==k))return;
+ const a=ports(d)[0],c=[d.x,d.y],size=d.k||1,far=[2*c[0]-a[0],2*c[1]-a[1]],off=q=>gap(q,seg(a,far,q));let best={s:24*size};
+ S.d.forEach(o=>{if(o!=d)ports(o).forEach((q,i)=>{const s=off(q);if(s<=best.s)best={s,q,o,key:o.id+':'+i}})});
+ if(!best.q)S.w.forEach((w,n)=>{const q=pts(w);for(let i=1;i<q.length;i++)for(const p of[far,c,a]){const h=seg(q[i-1],q[i],p),s=gap(h,p);if(s<=best.s)best={s,q:h.map(Math.round),n,i,flat:q[i-1][1]==q[i][1]}}});
+ if(!best.q)return;const q=best.q;let out,key=best.key;
+ if(key){const o=best.o;if(o.t=='jn'){const w=S.w.find(w=>w[0]==key||w[1]==key);if(w){const p=pts(w),from=w[0]==key?p.slice(1):p.slice(0,-1).reverse(),b=from.find(b=>gap(b,q)>0);if(b)out=side(q[0]-b[0],q[1]-b[1])}}
+  else out=o.t=='bus'?(o.r%2?[c[0]<q[0]?-1:1,0]:[0,c[1]<q[1]?-1:1]):side(q[0]-o.x,q[1]-o.y)}
+ else{out=best.flat?[0,c[1]<q[1]?-1:1]:[c[0]<q[0]?-1:1,0];key=split(best.n,{c:q,i:best.i})}
+ out||=side(c[0]-q[0],c[1]-q[1]);d.r=out[0]>0?0:out[1]>0?1:out[0]<0?2:3;d.x=q[0]+out[0]*40*size;d.y=q[1]+out[1]*40*size;S.w.push([key,k])};
 const down=svgEl.onpointerdown;let last=[-1,0];
 svgEl.onpointerdown=e=>{const w=e.target.closest('[data-w]');if(!w||e.button||e.shiftKey)return down(e);const n=+w.dataset.w,now=Date.now(),twice=last[0]==n&&now-last[1]<350;last=[n,now];
  if(!pend&&!twice)return down(e);snap();const k=split(n,near(n,pos(e)));if(pend){S.w.push([pend,k]);pend=null}else pend=k;sel=null;last=[-1,0];render()};
@@ -402,9 +411,10 @@ function mode(on){draw=on;pend=null;if(!on)S.d=S.d.filter(d=>d.t!='jn'||S.w.some
 btn.onclick=()=>mode(!draw);
 addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.toLowerCase();if(k=='l'&&!e.ctrlKey&&!e.metaKey)mode(!draw);else if(k=='escape'&&draw)mode(false)});
 const down=svgEl.onpointerdown,move=svgEl.onpointermove,up=svgEl.onpointerup;
-svgEl.onpointerdown=e=>{if(e.button)return down(e);const t=e.target.closest('[data-p]'),p=pos(e);
+svgEl.onpointerdown=e=>{if(e.button)return down(e);let t=e.target.closest('[data-p]');const p=pos(e);
+ const end0=pend&&!t&&dev(e.target.closest('[data-d]')?.dataset.d);if(end0?.t=='dead')t=svgEl.querySelector(`[data-p="${end0.id}:0"]`);
  const free=pend&&!t&&!e.shiftKey&&!e.target.closest('[data-w],[data-d],[data-h],[data-l]'),done=pend&&isJ(pend)&&Math.hypot(pt(pend)[0]-p[0],pt(pend)[1]-p[1])<16;
- if((draw&&!(t&&!pend&&isJ(t.dataset.p)))||free||done){const w=e.target.closest('[data-w]');
+ if((draw&&!(t&&!pend&&isJ(t.dataset.p)))||free||done||(end0?.t=='dead'&&t)){const w=e.target.closest('[data-w]');
   if(pend){const a=pt(pend);if(Math.hypot(a[0]-p[0],a[1]-p[1])<16){pend=null;return render()}}
   snap();let k;if(t)k=t.dataset.p;else if(w){const n=+w.dataset.w;k=joint(...p);const o=S.w[n];S.w.splice(n,1,[o[0],k],[k,o[1]])}else k=joint(...p);
   const end=pend&&!isJ(k);if(pend&&pend!=k)S.w.push([pend,k]);pend=end?null:k;sel=null;return render()}
