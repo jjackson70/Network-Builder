@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Network Builder</title>
-<meta name="claude:search" content="A one-line (single-line) diagram editor for power distribution circuits. Double-click names to rename. Place switches, reclosers, jumpers and loads, operate them, and see de-energized sections outlined in red. Saves diagrams and exports PDF or JPEG.">
+<meta name="claude:search" content="A one-line (single-line) diagram editor for power distribution circuits. Double-click names to rename. Place switches, reclosers, jumpers and loads, operate them, and see de-energized sections outlined in red. Saves drawings online so people it is shared with can open them, and exports PDF, JPEG or a backup file.">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
@@ -51,9 +51,9 @@ g[data-d]:hover{filter:brightness(1.45)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),R='#ff3b46',G='#3ddc84',K='#8fa3bf',BG='#0b1422',PAL=['#3da9fc','#ffb000','#b388ff','#ff7ac6','#22d3ee','#d6b38a','#f4e04d','#7c8cff','#ff9e80','#5eead4','#e879f9','#c3d94e','#9ecbff','#ff8a3d','#c9a0dc','#f7c6d9','#4f7dff','#b8860b','#66b2b2','#e0a3ff','#ffd8a8','#8ea0c9','#00bcd4','#d47fa6'];
-const TYPES={source:'Source',bus:'Busbar',main:'Main recloser',feeder:'Feeder recloser',pmr:'PMR',breaker:'Breaker',da:'DA switch',knife:'Knife switch',jumper:'Jumper',buster:'Load buster',fuse:'Fuse cutout',xfmr:'Transformer',load:'Load',reg:'Voltage regulator',cap:'Capacitor bank',arr:'Lightning arrester',earth:'Earth switch',ct:'CT',pt:'PT',tap:'Single-phase tap',lcb:'LCB',ts:'TripSaver',text:'Text box'};
+const TYPES={source:'Source',alt:'Parallel feeder',dead:'Dead end',bus:'Busbar',main:'Main recloser',feeder:'Feeder recloser',pmr:'PMR',breaker:'Breaker',da:'DA switch',knife:'Knife switch',jumper:'Jumper',buster:'Load buster',fuse:'Fuse cutout',xfmr:'Transformer',load:'Load',reg:'Voltage regulator',cap:'Capacitor bank',arr:'Lightning arrester',earth:'Earth switch',ct:'CT',pt:'PT',tap:'Single-phase tap',lcb:'LCB',ts:'TripSaver',text:'Text box'};
 const SW={main:'B',feeder:'B',pmr:'B',breaker:'B',da:'B',knife:'A',jumper:'A',buster:'B',fuse:'A',lcb:'B',ts:'B'};
-const PRE={source:'SRC',bus:'BUS',main:'MR',feeder:'FR',pmr:'PMR',breaker:'CB',da:'DA',knife:'KS',jumper:'J',buster:'LB',fuse:'F',xfmr:'T',load:'LD',reg:'VR',cap:'CAP',arr:'LA',earth:'ES',ct:'CT',pt:'PT',tap:'TAP',lcb:'LCB',ts:'TS',text:'Text'};
+const PRE={source:'SRC',alt:'PF',dead:'DE',bus:'BUS',main:'MR',feeder:'FR',pmr:'PMR',breaker:'CB',da:'DA',knife:'KS',jumper:'J',buster:'LB',fuse:'F',xfmr:'T',load:'LD',reg:'VR',cap:'CAP',arr:'LA',earth:'ES',ct:'CT',pt:'PT',tap:'TAP',lcb:'LCB',ts:'TS',text:'Text'};
 let S={d:[],w:[],rule:'A',n:1},sel=null,part='open',pend=null,hist=[],zoom=1,drag=null,last=[0,0];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const rc=d=>d.t=='main'||d.t=='feeder'||d.t=='lcb'||d.t=='da';
@@ -63,7 +63,8 @@ const label=d=>{const[x,y]=labelAt(d),s=d.fs||13;return `<text x="${x}" y="${y}"
 const through=d=>rc(d)?!!d.bc||!(d.open||d.s1||d.s2):!d.open;
 const apart=d=>{const k=[d.open,d.bc];d.open=true;d.bc=false;const w=live();[d.open,d.bc]=k;return w};
 const turn=(d,[x,y])=>{x*=d.k||1;y*=d.k||1;for(let i=0;i<d.r;i++)[x,y]=[-y,x];return[d.x+x,d.y+y]};
-const ports=d=>(d.t=='text'?[]:d.t=='jn'?[[0,0]]:d.t=='source'?[[40,0]]:['load','cap','arr','pt','earth'].includes(d.t)?[[-40,0]]:d.t=='bus'?[[-100,0],[0,0],[100,0]]:rc(d)?[[-80,0],[80,0]]:[[-40,0],[40,0]]).map(p=>turn(d,p));
+const isSrc=t=>t=='source'||t=='alt';
+const ports=d=>(d.t=='text'?[]:d.t=='jn'?[[0,0]]:isSrc(d.t)?[[40,0]]:['load','dead','cap','arr','pt','earth'].includes(d.t)?[[-40,0]]:d.t=='bus'?[[-100,0],[0,0],[100,0]]:rc(d)?[[-80,0],[80,0]]:[[-40,0],[40,0]]).map(p=>turn(d,p));
 const ROUTE={s1:[[-80,0],[-80,30],[-26,30]],open:[[-26,30],[26,30]],s2:[[26,30],[80,30],[80,0]],bc:[[-80,0],[-80,-30],[80,-30],[80,0]]};
 const edges=d=>rc(d)?[['0','a','s1'],['a','b','open'],['b','1','s2'],['0','1','bc']]:ports(d).slice(1).map((_,i)=>['0',''+(i+1),'open']);
 const shut=(d,k)=>k=='bc'?!!d.bc:!d[k];
@@ -75,8 +76,8 @@ function graph(skip,key){
   edges(d).forEach(([u,v,k])=>{g[d.id+':'+u]||=[];g[d.id+':'+v]||=[];if(!(d.id==skip&&k==key)&&shut(d,k))link(d.id+':'+u,d.id+':'+v)})});
  S.w.forEach(w=>link(w[0],w[1]));return g}
 function reach(g,start){const s=new Set(start),q=[...s];while(q.length)for(const n of g[q.pop()]||[])if(!s.has(n)){s.add(n);q.push(n)}return s}
-const live=(skip,key)=>reach(graph(skip,key),S.d.filter(d=>d.t=='source'&&!d.off).map(d=>d.id+':0'));
-function colours(){const g=graph(),src=S.d.filter(d=>d.t=='source'),fr=S.d.filter(d=>d.t=='feeder'),c=new Map(),q=[];
+const live=(skip,key)=>reach(graph(skip,key),S.d.filter(d=>isSrc(d.t)&&!d.off).map(d=>d.id+':0'));
+function colours(){const g=graph(),src=S.d.filter(d=>isSrc(d.t)),fr=S.d.filter(d=>d.t=='feeder'),c=new Map(),q=[];
  src.forEach((d,i)=>{if(d.off)return;c.set(d.id+':0',d.col||PAL[i%PAL.length]);q.push(d.id+':0')});
  while(q.length){const u=q.shift();for(const v of g[u]||[])if(!c.has(v)){const[id,n]=v.split(':'),i=fr.findIndex(f=>f.id==id);
   c.set(v,i>=0&&u.split(':')[0]==id&&(n=='0'||n=='1')?fr[i].col||PAL[(src.length+i)%PAL.length]:c.get(u));q.push(v)}}
@@ -92,7 +93,7 @@ let alarms=[];
 function show(){alarms=alarms.filter(a=>a.still());const e=$('err'),a=alarms[alarms.length-1];e.textContent=a?a.msg+(alarms.length>1?` (+${alarms.length-1} more)`:''):'No errors.';e.className=a?'on':''}
 function error(m,still){if(!still){const end=Date.now()+6000;still=()=>Date.now()<end;setTimeout(show,6100)}alarms=alarms.filter(a=>a.msg!=m);alarms.push({msg:m,still});log(m);show()}
 function ok(m){if(m=='Alarm acknowledged.')alarms=[];if(m)log(m);show()}
-function network(on,cm){const src=S.d.filter(d=>d.t=='source'),fr=S.d.filter(d=>d.t=='feeder'),row=(a,b,c='')=>`<div class="row"><span>${c?`<span style="color:${c}">■</span> `:''}${esc(a)}</span><span>${b}</span></div>`;
+function network(on,cm){const src=S.d.filter(d=>isSrc(d.t)),fr=S.d.filter(d=>d.t=='feeder'),row=(a,b,c='')=>`<div class="row"><span>${c?`<span style="color:${c}">■</span> `:''}${esc(a)}</span><span>${b}</span></div>`;
  const fed=d=>ports(d).some((_,i)=>on.has(d.id+':'+i));
  let ties='',n=0,par=0;S.d.forEach(d=>{if(!(d.t in SW)||rc(d)&&d.t!='lcb'&&d.t!='da')return;const a=cm.get(d.id+':0'),b=cm.get(d.id+':1');let state='';
   if(!through(d)){if(a&&b&&a!=b)state='<span class="o">Open, available</span>'}else if(d.tie){const w=apart(d);if(w.has(d.id+':0')&&w.has(d.id+':1')){state='<span class="c">Paralleled</span>';par++}}
@@ -112,7 +113,7 @@ function operate(){
  armed='';const before=live();snap();if((!rc(d)||d.t=='lcb'||d.t=='da')&&!through(d)&&!shut(d,k)){const c=colours(),a=c.get(id+':0'),b=c.get(id+':1');d.tie=!!(a&&b&&a!=b)}if(k=='bc')d.bc=!d.bc;else d[k]=!d[k];const after=live();
  const lost=S.d.filter(l=>l.t=='load'&&before.has(l.id+':0')&&!after.has(l.id+':0')).map(l=>l.name);
  ok(`${name} ${shut(d,k)?'closed':'opened'}${lost.length?'. Supply lost to '+lost.join(', '):''}`);
- if(shut(d,k)&&S.d.filter(s=>s.t=='source'&&!s.off&&reach(graph(),[d.id+':0']).has(s.id+':0')).length>1)error(`WARNING: two sources are now in parallel through ${d.name}. Confirm phasing and voltage.`,()=>{const x=dev(id);return !!x&&S.d.filter(s=>s.t=='source'&&!s.off&&reach(graph(),[x.id+':0']).has(s.id+':0')).length>1});
+ if(shut(d,k)&&S.d.filter(s=>isSrc(s.t)&&!s.off&&reach(graph(),[d.id+':0']).has(s.id+':0')).length>1)error(`WARNING: two sources are now in parallel through ${d.name}. Confirm phasing and voltage.`,()=>{const x=dev(id);return !!x&&S.d.filter(s=>isSrc(s.t)&&!s.off&&reach(graph(),[x.id+':0']).has(s.id+':0')).length>1});
  else if(rc(d)&&d.t!='da'&&d.bc&&d.open)error(`WARNING: ${d.name} is on bypass with the recloser open. This path has no recloser protection.`,()=>{const x=dev(id);return !!x&&!!x.bc&&!!x.open});
  render()}
 const ln=(a,b,c,d,col=K,w=3)=>`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`;
@@ -142,7 +143,9 @@ function symbol(d,cl){if(d.t=='text')return'';if(d.t=='jn')return circ(0,5,cl[0]
  switch(d.t){
   case'source':return ln(12,0,40,0,cl[0])+circ(-6,18,BG,cl[0])+`<path d="M-17 0q5-12 11 0t11 0" fill="none" stroke="${K}" stroke-width="2"/>`;
   case'bus':return ln(-110,0,110,0,cl[0],9);
-  case'load':return ln(-40,0,-10,0,cl[0])+`<path d="M-10-14L18 0L-10 14Z" fill="${cl[0]}"/>`;
+  case'dead':return ln(-40,0,0,0,cl[0])+ln(0,-16,0,16,cl[0])+[-12,0,12].map(y=>ln(0,y+4,10,y-6,cl[0])).join('');
+case'alt':return ln(12,0,40,0,cl[0])+`<path d="M-26-18H12V18H-26Z" fill="${BG}" stroke="${cl[0]}" stroke-width="3"/><path d="M-20-6H4M-3-12L5-6L-3 0M-20 8H4M-3 2L5 8L-3 14" fill="none" stroke="${cl[0]}" stroke-width="2"/>`;
+case'load':return ln(-40,0,-10,0,cl[0])+`<path d="M-10-14L18 0L-10 14Z" fill="${cl[0]}"/>`;
   case'xfmr':return leads(24)+circ(-9,15,'none')+circ(9,15,'none');
   case'da':return leads()+sq(d.open);
   case'knife':return leads()+ln(-16,0,d.open?8:16,d.open?-24:0,c,4)+ends;
@@ -186,7 +189,7 @@ function inspect(on){const d=dev(sel),el=$('info');
  if(d.t in SW)edges(d).forEach(([,,k])=>{const c=shut(d,k),u=c?loading(d,k):null;
   h+=`<button data-part="${k}" aria-pressed="${!rc(d)||part==k}"><span>${rc(d)?(PART[k]||(d.t=='da'?' DA switch':' recloser')).trim():'Switch'} (${k=='open'?d.c:S.rule})</span><span class="${c?'c':'o'}">${c?'Closed':'Open'}${u&&u.on?', under load':''}</span></button>`});
  if(rc(d)&&d.t!='da')h+=`<button data-flag="gt"><span>Ground trip</span><span class="${d.gt?'c':'o'}">${d.gt?'Bypassed':'Active'}</span></button>`;
- if(d.t=='source')h+=`<button data-flag="off"><span>Source</span><span>${d.off?'Off':'On'}</span></button>`;
+ if(isSrc(d.t))h+=`<button data-flag="off"><span>Source</span><span>${d.off?'Off':'On'}</span></button>`;
  el.innerHTML=h}
 $('info').onclick=e=>{const f=e.target.closest('[data-flag]'),x=dev(sel);if(f&&x){const k=f.dataset.flag;snap();x[k]=!x[k];ok(`${x.name} ${k=='gt'?'ground trip '+(x.gt?'bypassed':'active'):'turned '+(x.off?'off':'on')}`);return render()}const b=e.target.closest('[data-part]');if(b){part=b.dataset.part;render()}};
 $('ack').onclick=()=>ok('Alarm acknowledged.');
@@ -449,9 +452,9 @@ function fromV1(o){let lost=0;const d=[],by={},dir=(a,b)=>Math.abs(b.x-a.x)>=Mat
  o.elements.forEach((e,i)=>{const q=String(e?.type).toLowerCase(),t=Object.hasOwn(V1,q)?V1[q]:Object.keys(TYPES).find(k=>k==q);if(!t){lost++;return}
   const name=String(e.name??'').split('\n').map(s=>s.trim()).filter(Boolean).flatMap(wrap).join('\n');if(t=='text'&&!name)return;
   const off=e.labelOffset||{},x={id:'d'+(i+1),t,x:cell(t=='text'?num(e.x)+num(off.x):e.x),y:cell(t=='text'?num(e.y)+num(off.y):e.y),r:((Math.round(num(e.rotation)/90)%4)+4)%4,open:t=='earth',c:SW[t],a:0,name};
-  if(t=='source'&&e.id in face)x.r=face[e.id];if(t=='load'&&e.id in face)x.r=(face[e.id]+2)%4;
+  if(isSrc(t)&&e.id in face)x.r=face[e.id];if(t=='load'&&e.id in face)x.r=(face[e.id]+2)%4;
   if(rc(x)){x.open=e.breaker=='open';x.s1=e.busSwitch=='open';x.s2=e.lineSwitch=='open';x.bc=e.bypass=='closed';x.gt=!!e.groundTripBypassed;if(t=='da'){x.open=(e.breaker||e.state)=='open';delete x.gt}}else if(t in SW)x.open=e.state=='open';
-  if(t=='source'&&e.active===false)x.off=true;
+  if(isSrc(t)&&e.active===false)x.off=true;
   if(t=='bus'){const p=touch[e.id]||[],w=k=>p.length?Math.max(...p.map(q=>q[k]))-Math.min(...p.map(q=>q[k])):0;x.r=w('y')>w('x')?1:0;x.span=Math.max(60,w('y'),w('x'))/2}
   if(t!='jn'){if(!x.name)x.name=PRE[t]+'-'+x.id.slice(1);if(e.labelFontSize)x.fs=num(e.labelFontSize,13);if(t!='text')taken.add(x.x+','+x.y)}
   x.old=e;by[e.id]=x;d.push(x)});
@@ -471,11 +474,11 @@ function fromV1(o){let lost=0;const d=[],by={},dir=(a,b)=>Math.abs(b.x-a.x)>=Mat
   if(!again)beside:for(const q of segd){const ax=q[1]==q[3]?1:0,c=1-ax,lo=Math.min(q[c],q[c+2]),hi=Math.max(q[c],q[c+2]);for(const x of real){if(x.t=='jn'||x.t=='bus')continue;const X=[x.x,x.y],D=Math.abs(X[ax]-q[ax]);if(!D||D>=len(x,ax)+10||hi<=X[c]-len(x,c)||lo>=X[c]+len(x,c))continue;push(ax,Math.max(X[ax],q[ax]),Math.ceil((len(x,ax)+20-D)/20)*20);again=true;break beside}}}
  const go=(v,ax)=>bend[ax].reduce((v,[at,gap])=>v>=at?v+gap:v,v),move=p=>[go(cell(p.x),0),go(cell(p.y),1)];
  real.forEach(x=>{if(x.t!='bus')return;const p=(touch[x.old.id]||[]).map(q=>move(q)[x.r%2]);if(p.length>1){const lo=Math.min(...p),hi=Math.max(...p);x[x.r%2?'y':'x']=(lo+hi)/2;x.k=Math.min(2.5,Math.max(.5,(hi-lo)/200))}});
- d.forEach(x=>{const f=ways[x.old.id];if(!'load source'.includes(x.t)||!(f?.size>1))return;const free=[0,2,1,3].find(i=>!f.has(i));if(free===undefined)return;x.r=x.t=='load'?free:(free+2)%4;x.x+=[40,0,-40,0][free];x.y+=[0,40,0,-40][free]});
+ d.forEach(x=>{const f=ways[x.old.id];if(!'load source'.includes(x.t)||!(f?.size>1))return;const free=[0,2,1,3].find(i=>!f.has(i));if(free===undefined)return;x.r=x.t=='load'||x.t=='dead'?free:(free+2)%4;x.x+=[40,0,-40,0][free];x.y+=[0,40,0,-40][free]});
  const w=[],runs=[],joint=p=>{const x={id:'d'+(o.elements.length+1+extra++),t:'jn',x:p[0],y:p[1],r:0,open:false,a:0,name:''};d.push(x);return x};let extra=0;
  const node=(k,p)=>{if(k==null)return[joint(move(p)),0];const m=/^(.*?)(?:_([LR]))?$/.exec(k),x=by[k]||by[m[1]];if(!x||x.t=='text')return null;
   if(x.t=='bus'){const q=move(p),P=ports(x);return[x,[0,1,2].sort((i,j)=>Math.hypot(P[i][0]-q[0],P[i][1]-q[1])-Math.hypot(P[j][0]-q[0],P[j][1]-q[1]))[0]]}return[x,x===by[k]&&ports(x).length<2?0:m[2]=='R'?1:0]};
- const body=x=>{const[a,b]=x.t=='jn'?[4,4]:x.t=='bus'?[110*(x.k||1),8]:rc(x)?[84,42]:x.t=='load'||x.t=='source'?[40,20]:[40,24];return x.r%2?[x.x-b,x.y-a,x.x+b,x.y+a]:[x.x-a,x.y-b,x.x+a,x.y+b]};
+ const body=x=>{const[a,b]=x.t=='jn'?[4,4]:x.t=='bus'?[110*(x.k||1),8]:rc(x)?[84,42]:x.t=='load'||isSrc(x.t)?[40,20]:[40,24];return x.r%2?[x.x-b,x.y-a,x.x+b,x.y+a]:[x.x-a,x.y-b,x.x+a,x.y+b]};
  const hit=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
  lines.forEach(l=>{const raw=l.points,free=l.fromNodeId==null||l.toNodeId==null;if(free&&Math.hypot(raw[0].x-raw.at(-1).x,raw[0].y-raw.at(-1).y)<22)return;
   const a=node(l.fromNodeId,raw[0]),b=node(l.toNodeId,raw.at(-1));if(!a||!b){lost++;return}
@@ -511,6 +514,9 @@ function fromV1(o){let lost=0;const d=[],by={},dir=(a,b)=>Math.abs(b.x-a.x)>=Mat
    c.push([sx,B[1]-6-h-g,k+(want=='t'?0:60)],[sx,B[3]+6+g,k+(want=='b'?0:60)],[B[0]-8-W/2-g,sy,k+(want=='l'?0:x.r%2?40:90)],[B[2]+8+W/2+g,sy,k+(want=='r'?0:x.r%2?40:90)])}
   const p=best(c,W,h),[bx,yy]=labelAt(x);x.lx=Math.round(p.cx-bx);x.ly=Math.round(p.top+s*.9-yy)});
  return{o:{d,w,rule:'A',n:Math.max(0,...d.map(x=>+x.id.slice(1)))+1},lost}}
+window.cleanBook=o=>{const one=r=>tidy(r).data,out=one(o);
+  if(Array.isArray(o.pages)&&o.pages.length){out.cur=Math.min(o.pages.length-1,Math.max(0,num(o.cur)|0));out.pages=o.pages.map((p,i)=>({name:String(p?.name||'Sheet'),data:i==out.cur?null:one(isSheet(p?.data)?p.data:{d:[],w:[]})}))}
+  out.dno=String(o.dno||'');out.rev=String(o.rev||'');return out};
 const isSheet=o=>!!o&&Array.isArray(o.d)&&Array.isArray(o.w);
 // A file may hold one sheet, or a project with several.
 function sheetsIn(o,name){if(isV1(o)){const c=fromV1(o),t=tidy(c.o);return[{name,data:t.data,lost:c.lost+t.lost}]}
@@ -531,6 +537,16 @@ pick.onchange=async()=>{const files=[...pick.files],found=[],bad=[];let lost=0;
   fit();ok('Opened '+add.map(a=>a.name).join(', '))}
  if(lost)error(`Opened, but ${lost} item${lost>1?'s':''} in the file could not be read and ${lost>1?'were':'was'} left out.`);
  if(bad.length)error('Not a Network Builder diagram: '+bad.join(', '))}})();
+</script>
+<script>
+// Keep the drawing number and revision in backup files, and after a refresh.
+(()=>{const K=['dno','rev'],keep=()=>{try{localStorage.setItem('olstb',JSON.stringify(K.map(k=>$(k).value)))}catch{}};
+ try{JSON.parse(localStorage.getItem('olstb')).forEach((v,i)=>$(K[i]).value=v)}catch{}
+ K.forEach(k=>$(k).addEventListener('input',keep));
+ const save=$('json').onclick;$('json').onclick=e=>{K.forEach(k=>S[k]=$(k).value);return save.call($('json'),e)};
+ addEventListener('change',async e=>{if(!['file','openfile'].includes(e.target.id))return;const f=e.target.files[0];if(!f)return;
+  try{let o=JSON.parse(await f.text());o=o.S||o;if(K.some(k=>k in o)){K.forEach(k=>$(k).value=o[k]||'');keep()}}catch{}},true);
+})();
 </script>
 <script>
 // Select button: drag a box without Shift. Shift/Ctrl+click adds or removes one component.
@@ -565,6 +581,26 @@ sheet.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-d]');
  if(!onName&&(d.t in SW||d.t=='earth')){prev=['',0];return}
  const key=id+onName,now=Date.now(),twice=prev[0]==key&&now-prev[1]<400;prev=[key,now];
  if(twice){prev=['',0];e.preventDefault();e.stopPropagation();sel=id;render();edit(id)}},true);
+})();
+</script>
+<script>
+// Shared online saving: Save and "Open saved" use storage that everyone with access sees.
+(async()=>{const db=await window.claude?.use?.('db');if(!db)return;
+ const col=db.collection('drawings'),ref=n=>col.doc('n'+[...new TextEncoder().encode(n)].map(b=>b.toString(16).padStart(2,'0')).join(''));
+ const shared=new Set(),mine=new Set();let ask='';
+ const title=()=>$('title').value.trim().slice(0,80)||'Untitled';
+ col.onSnapshot(q=>{shared.forEach(n=>delete store[n]);shared.clear();
+  q.docs.forEach(x=>{try{const v=x.data(),n=String(v.name);if(n=='__proto__')return;store[n]=cleanBook(JSON.parse(v.json));shared.add(n)}catch{}});list()},
+  ()=>error('Could not load shared drawings. Reload to try again.'));
+ $('save').onclick=async()=>{const n=title();
+  if(shared.has(n)&&!mine.has(n)&&ask!=n){ask=n;return error(`A shared drawing called ${n} already exists. Click Save again to replace it, or change the name.`)}
+  ask='';S.dno=$('dno').value;S.rev=$('rev').value;
+  try{await ref(n).set({name:n,json:JSON.stringify(S),at:Date.now()});mine.add(n);ok('Saved online: '+n)}
+  catch{error('NOT saved online. You may only have view access. Use Backup file to keep a copy.')}};
+ const open=$('saved').onchange;$('saved').onchange=e=>{const n=e.target.value;if(!n)return;multi=new Set();open(e);mine.add(n);$('dno').value=S.dno||'';$('rev').value=S.rev||''};
+ const drop=$('drop').onclick;let sure='';$('drop').onclick=async()=>{const n=title();if(!shared.has(n))return drop();
+  if(sure!=n){sure=n;return error(`Deleting ${n} removes it for everyone. Click Delete saved again to confirm.`)}
+  sure='';try{await ref(n).delete();ok('Deleted '+n)}catch{error('Could not delete. You may only have view access.')}};
 })();
 </script>
 </body></html>
