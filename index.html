@@ -50,9 +50,9 @@ g[data-d]:hover{filter:brightness(1.45)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),R='#ff3b46',G='#3ddc84',K='#8fa3bf',BG='#0b1422',PAL=['#3da9fc','#ffb000','#b388ff','#ff7ac6','#22d3ee','#d6b38a','#f4e04d','#7c8cff','#ff9e80','#5eead4','#e879f9','#c3d94e','#9ecbff','#ff8a3d','#c9a0dc','#f7c6d9','#4f7dff','#b8860b','#66b2b2','#e0a3ff','#ffd8a8','#8ea0c9','#00bcd4','#d47fa6'];
-const TYPES={source:'Source',alt:'Parallel feeder',dead:'Dead end',bus:'Busbar',main:'Main recloser',feeder:'Feeder recloser',pmr:'PMR',breaker:'Breaker',da:'DA switch',knife:'Knife switch',jumper:'Jumper',buster:'Load buster',fuse:'Fuse cutout',xfmr:'Transformer',load:'Load',reg:'Voltage regulator',cap:'Capacitor bank',arr:'Lightning arrester',earth:'Earth switch',ct:'CT',pt:'PT',tap:'Single-phase tap',lcb:'LCB',ts:'TripSaver',text:'Text box'};
+const TYPES={source:'Source',alt:'Parallel feeder',txs:'Supply transformer',dead:'Dead end',bus:'Busbar',main:'Main recloser',feeder:'Feeder recloser',pmr:'PMR',breaker:'Breaker',da:'DA switch',knife:'Knife switch',jumper:'Jumper',buster:'Load buster',fuse:'Fuse cutout',xfmr:'Transformer',load:'Load',reg:'Voltage regulator',cap:'Capacitor bank',arr:'Lightning arrester',earth:'Earth switch',ct:'CT',pt:'PT',tap:'Single-phase tap',lcb:'LCB',ts:'TripSaver',text:'Text box'};
 const SW={main:'B',feeder:'B',pmr:'B',breaker:'B',da:'B',knife:'A',jumper:'A',buster:'B',fuse:'A',lcb:'B',ts:'B'};
-const PRE={source:'SRC',alt:'PF',dead:'DE',bus:'BUS',main:'MR',feeder:'FR',pmr:'PMR',breaker:'CB',da:'DA',knife:'KS',jumper:'J',buster:'LB',fuse:'F',xfmr:'T',load:'LD',reg:'VR',cap:'CAP',arr:'LA',earth:'ES',ct:'CT',pt:'PT',tap:'TAP',lcb:'LCB',ts:'TS',text:'Text'};
+const PRE={source:'SRC',alt:'PF',txs:'TXS',dead:'DE',bus:'BUS',main:'MR',feeder:'FR',pmr:'PMR',breaker:'CB',da:'DA',knife:'KS',jumper:'J',buster:'LB',fuse:'F',xfmr:'T',load:'LD',reg:'VR',cap:'CAP',arr:'LA',earth:'ES',ct:'CT',pt:'PT',tap:'TAP',lcb:'LCB',ts:'TS',text:'Text'};
 let S={d:[],w:[],rule:'A',n:1},sel=null,part='open',pend=null,hist=[],zoom=1,drag=null,last=[0,0];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const rc=d=>d.t=='main'||d.t=='feeder'||d.t=='lcb'||d.t=='da';
@@ -62,7 +62,7 @@ const label=d=>{const[x,y]=labelAt(d),s=d.fs||13;return `<text x="${x}" y="${y}"
 const through=d=>rc(d)?!!d.bc||!(d.open||d.s1||d.s2):!d.open;
 const apart=d=>{const k=[d.open,d.bc];d.open=true;d.bc=false;const w=live();[d.open,d.bc]=k;return w};
 const turn=(d,[x,y])=>{x*=d.k||1;y*=d.k||1;for(let i=0;i<d.r;i++)[x,y]=[-y,x];return[d.x+x,d.y+y]};
-const isSrc=t=>t=='source'||t=='alt';
+const isSrc=t=>t=='source'||t=='alt'||t=='txs';
 const ports=d=>(d.t=='text'?[]:d.t=='jn'?[[0,0]]:isSrc(d.t)?[[40,0]]:['load','dead','cap','arr','pt','earth'].includes(d.t)?[[-40,0]]:d.t=='bus'?[[-100,0],[0,0],[100,0]]:rc(d)?[[-80,0],[80,0]]:[[-40,0],[40,0]]).map(p=>turn(d,p));
 const ROUTE={s1:[[-80,0],[-80,30],[-26,30]],open:[[-26,30],[26,30]],s2:[[26,30],[80,30],[80,0]],bc:[[-80,0],[-80,-30],[80,-30],[80,0]]};
 const edges=d=>rc(d)?[['0','a','s1'],['a','b','open'],['b','1','s2'],['0','1','bc']]:ports(d).slice(1).map((_,i)=>['0',''+(i+1),'open']);
@@ -141,6 +141,7 @@ function symbol(d,cl){if(d.t=='text')return'';if(d.t=='jn')return circ(0,5,cl[0]
   case'source':return ln(12,0,40,0,cl[0])+circ(-6,18,BG,cl[0])+`<path d="M-17 0q5-12 11 0t11 0" fill="none" stroke="${K}" stroke-width="2"/>`;
   case'bus':return ln(-110,0,110,0,cl[0],9);
   case'dead':return ln(-40,0,0,0,cl[0])+ln(0,-16,0,16,cl[0])+[-12,0,12].map(y=>ln(0,y+4,10,y-6,cl[0])).join('');
+case'txs':return ln(16,0,40,0,cl[0])+circ(-14,14,'none',cl[0])+circ(2,14,'none',cl[0]);
 case'alt':return ln(12,0,40,0,cl[0])+`<path d="M-26-18H12V18H-26Z" fill="${BG}" stroke="${cl[0]}" stroke-width="3"/><path d="M-20-6H4M-3-12L5-6L-3 0M-20 8H4M-3 2L5 8L-3 14" fill="none" stroke="${cl[0]}" stroke-width="2"/>`;
 case'load':return ln(-40,0,-10,0,cl[0])+`<path d="M-10-14L18 0L-10 14Z" fill="${cl[0]}"/>`;
   case'xfmr':return leads(24)+circ(-9,15,'none')+circ(9,15,'none');
@@ -176,7 +177,7 @@ function render(){
  const tile=(n,v,hot)=>`<div class="${hot?'hot':''}">${n}<b>${v}</b></div>`,open=S.d.reduce((n,d)=>n+(d.t in SW?edges(d).filter(e=>!shut(d,e[2])).length:0),0);
  $('status').innerHTML=tile('Loads supplied',`${up.length} / ${loads.length}`,up.length<loads.length)+tile('De-energized sections',dead,dead)+tile('Open switches',open);
  inspect(on);network(on,cm);show();
- const d=dev(sel);$('name').value=d?d.name:'';$('fs').value=d?d.fs||13:'';$('fs').disabled=!d||d.t=='jn';$('val').value=d&&d.t=='load'?d.a:'';$('val').disabled=!(d&&d.t=='load');$('cls').disabled=!(d&&d.t in SW);if(d&&d.c)$('cls').value=d.c;const paint=!!d&&['source','feeder','bus'].includes(d.t);$('col').disabled=$('colx').disabled=!paint;if(paint)$('col').value=d.col||cm.get(d.id+':0')||'#3da9fc';handles()}
+ const d=dev(sel);$('name').value=d?d.name:'';$('fs').value=d?d.fs||13:'';$('fs').disabled=!d||d.t=='jn';$('val').value=d&&d.t=='load'?d.a:'';$('val').disabled=!(d&&d.t=='load');$('cls').disabled=!(d&&d.t in SW);if(d&&d.c)$('cls').value=d.c;const paint=!!d&&['source','txs','feeder','bus'].includes(d.t);$('col').disabled=$('colx').disabled=!paint;if(paint)$('col').value=d.col||cm.get(d.id+':0')||'#3da9fc';handles()}
 $('col').onchange=e=>{const d=dev(sel);if(d){snap();d.col=e.target.value;render()}};
 $('colx').onclick=()=>{const d=dev(sel);if(d){snap();delete d.col;render()}};
 function inspect(on){const d=dev(sel),el=$('info');
